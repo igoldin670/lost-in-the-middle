@@ -4,7 +4,23 @@
 
 A small recreation of the synthetic key-value retrieval experiment in [Lost in the Middle](https://arxiv.org/html/2307.03172#S3). This is the second project in my paper recreation series, following [PrefDisco on a Laptop](https://github.com/igoldin670/PrefDisco).
 
-[Experiment](#experiment) · [Run it locally](#run-it-locally) · [How to read the results](#how-to-read-the-results)
+[Laptop results](#laptop-results) · [Experiment](#experiment) · [Run it locally](#run-it-locally) · [How to read the results](#how-to-read-the-results)
+
+## Laptop results
+
+Qwen3.8-27B returned the exact value in all 15 requests. There was no middle-position drop in this pilot.
+
+| Target position | Correct value present | Exact match | Median request time |
+| --- | ---: | ---: | ---: |
+| Start | 5/5 | 5/5 | 32.5s |
+| Middle | 5/5 | 5/5 | 32.3s |
+| End | 5/5 | 5/5 | 32.4s |
+
+The prompts were 2,739 to 2,784 tokens long. The model was quantized to UD-IQ2_XS and ran through CUDA-enabled llama.cpp on an RTX 3060 Laptop GPU with 6 GiB VRAM, using 30 layers on the GPU and the rest on the CPU. Request time includes processing the prompt and generating the answer.
+
+This result covers five synthetic objects with 40 pairs each. The original paper started at 75 pairs and used 500 examples per tested length. Some models in the paper also performed nearly perfectly. In a RAG pipeline, this run most closely resembles looking up evidence that the retriever has already supplied.
+
+[Download the 15 raw results](results/laptop.jsonl) · [Read the original experiment](https://arxiv.org/html/2307.03172#S3)
 
 ## Experiment
 
@@ -32,6 +48,8 @@ python3 pilot.py --mock --output runs/mock.jsonl
 Start your CUDA-enabled `llama-server` with the model you already used for PrefDisco. The runner defaults to Qwen3.8-27B in UD-IQ2_XS on a loopback OpenAI-compatible API. The [PrefDisco Linux instructions](https://github.com/igoldin670/PrefDisco#run-on-linux) cover the model and hardware.
 
 ```bash
+llama-server --list-devices
+MODEL_FILE='/path/to/Qwen3.8-27B-UD-IQ2_XS.gguf'
 llama-server --model "$MODEL_FILE" --alias Qwen3.8-27B --host 127.0.0.1 \
   --port 9931 --ctx-size 5120 --parallel 1 --gpu-layers 30 \
   --batch-size 128 --ubatch-size 128 --cache-ram 0 --no-mmproj --reasoning off

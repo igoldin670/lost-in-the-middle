@@ -1,0 +1,42 @@
+{
+  "passages": {
+    "repair": "The Tuesday bicycle repair clinic at Norwick Community Center meets in the Cedar Room. Volunteers help visitors diagnose flat tires, loose brakes, and worn chains. Bring the bicycle and any replacement parts you already have. Space is managed in arrival order, and children must bring an adult.",
+    "pottery": "The Norwick evening pottery class uses Willow Workshop. The opening session teaches pinch pots and how to label work before it goes to the kiln. The instructor provides clay and a basic set of tools. Finished pieces can be collected from the workshop desk the following week.",
+    "seed_swap": "The Saturday seed swap takes place in Maple Hall. Gardeners can bring labeled packets of vegetable, herb, or flower seeds to trade. The volunteer table near the door has spare envelopes and pencils. Beginners without seeds can take a starter packet while supplies last.",
+    "chess": "The Wednesday chess meetup is held in the Alder Room. Club members provide boards and clocks, and visitors can play casual games or ask for help with openings. There is a separate sign-up sheet for tournament games. Please leave finished boards set up for the next pair.",
+    "photography": "The beginner photography walk meets at the East Gate of Norwick Park. The group leaves together after a short introduction to framing and natural light. A phone camera works for every exercise. Anyone arriving after departure can wait at the gate for the group to return.",
+    "books": "The monthly book club meets in Rowan Lounge at Norwick Community Center. Participants discuss one novel and vote on the next reading at the end. Library copies are available at the information desk. Visitors are welcome to listen even if they have read only part of the book.",
+    "choir": "The community choir rehearses in Harbor Studio. The first half hour covers breathing and warm-ups before the director introduces the week's songs. Printed music is available inside the studio. New singers can listen or join in, and nobody needs to prepare a piece in advance.",
+    "coding": "The volunteer coding club uses Juniper Lab for its weekly session. Mentors help beginners make small web pages and debug existing projects. A few shared laptops are available, and visitors can bring their own. The club asks participants to save their files before the lab closes.",
+    "tools": "New members of the Norwick tool library attend orientation in Birch Annex. A volunteer demonstrates how to reserve tools, check their condition, and return them through the lending desk. The orientation takes one short session. Members can make their first reservation once they finish the tour.",
+    "crafts": "The neighborhood craft fair is set up in Fern Pavilion. Vendors can arrive early to lay out their tables, and visitors can browse handmade items and watch demonstrations. The organizers provide a shared packing table by the exit. Unsold items must be collected when the fair closes.",
+    "yoga": "The introductory yoga class takes place in Spruce Studio. The instructor leads gentle standing and seated movements, with pauses to explain options. Mats are available near the entrance. Participants should bring water and arrive a few minutes early to choose a spot and get settled."
+  },
+  "questions": [
+    {
+      "question": "Where does the Tuesday bicycle repair clinic meet?",
+      "target": "repair",
+      "answer": "Cedar Room"
+    },
+    {
+      "question": "Where is the Saturday seed swap held?",
+      "target": "seed_swap",
+      "answer": "Maple Hall"
+    },
+    {
+      "question": "Where does the beginner photography walk meet?",
+      "target": "photography",
+      "answer": "East Gate"
+    },
+    {
+      "question": "Where does the community choir rehearse?",
+      "target": "choir",
+      "answer": "Harbor Studio"
+    },
+    {
+      "question": "Where do new tool library members attend orientation?",
+      "target": "tools",
+      "answer": "Birch Annex"
+    }
+  ]
+}

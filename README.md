@@ -4,7 +4,7 @@
 
 A small recreation of the synthetic key-value retrieval experiment in [Lost in the Middle](https://arxiv.org/html/2307.03172#S3). This is the second project in my paper recreation series, following [PrefDisco on a Laptop](https://github.com/igoldin670/PrefDisco).
 
-[Laptop results](#laptop-results) · [Experiment](#experiment) · [Run it locally](#run-it-locally) · [How to read the results](#how-to-read-the-results)
+[Laptop results](#laptop-results) · [Follow-up experiments](#follow-up-experiments) · [Run it locally](#run-it-locally)
 
 ## Laptop results
 
@@ -36,6 +36,20 @@ All 15 requests use the same model, temperature of zero, and a 48-token output c
 
 This isolates one part of a retrieval-augmented generation (RAG) pipeline. A retriever finds relevant material. This pilot starts with the relevant entry already in the context and tests whether the model uses it at different positions.
 
+## Follow-up experiments
+
+### Matched context lengths
+
+Run the same five cases at **40 and 60 pairs**. The shorter lists reproduce the original pilot prompts. Each longer list keeps the same target and the same 39 distractors in order, plus 20 new distractors. Each case covers start, middle, and end at both lengths, with six conditions shuffled in a reproducible order. Compare **30 fresh responses** to see which cases changed with length or position.
+
+**Live results are pending.** The original 40-pair results are above.
+
+### Passage-based question answering
+
+Ask five questions about a fictional community center. Each question sees the same 11 preselected notices in three orders. Exactly one notice contains the answer. The model gets the question after the passages and returns a short answer. These **15 requests** test the part of a RAG pipeline where the model reads material supplied by retrieval. [Passage fixture](data/passages.json) · [Paper's multi-document experiment](https://arxiv.org/html/2307.03172#S2)
+
+**Live results are pending.**
+
 ## Run it locally
 
 Python 3.9 or later is sufficient for the runner. Verify the experiment and the JSONL format without starting a model.
@@ -43,6 +57,8 @@ Python 3.9 or later is sufficient for the runner. Verify the experiment and the 
 ```bash
 python3 -m unittest -v
 python3 pilot.py --mock --output runs/mock.jsonl
+python3 pilot.py --compare-lengths --mock --output runs/matched-lengths-mock.jsonl
+python3 pilot.py --passages --mock --output runs/passages-mock.jsonl
 ```
 
 Start your CUDA-enabled `llama-server` with the model you already used for PrefDisco. The runner defaults to Qwen3.8-27B in UD-IQ2_XS on a loopback OpenAI-compatible API. The [PrefDisco Linux instructions](https://github.com/igoldin670/PrefDisco#run-on-linux) cover the model and hardware.
@@ -61,8 +77,15 @@ Run the pilot in a separate terminal.
 python3 pilot.py --output runs/laptop.jsonl
 ```
 
-Use a new output filename for each run. The runner keeps any completed rows if a request fails.
+For the follow-up, run these commands in sequence. Each checks all formatted prompts using the local llama.cpp template and tokenizer before generating answers. It reserves the 48-token answer budget and 128 additional context tokens. An oversized prompt stops the run with its case and position.
+
+```bash
+python3 pilot.py --compare-lengths --output runs/matched-lengths.jsonl
+python3 pilot.py --passages --output runs/passages.jsonl
+```
+
+Use a new output filename for each run. The runner keeps completed rows if a request fails. Mock output checks the runner and is generated without a model.
 
 ## How to read the results
 
-Compare correct lookups out of five at each position. Equal scores describe this model at the tested prompt length. More crowded prompts or other models may behave differently. If the response contains the right value with extra prose, it passes the paper's score and fails the exact-match check.
+Compare correct lookups out of five at each position and, for the length comparison, at each length. The primary score checks whether the expected text appears anywhere in the reply. The exact-match score requires the whole trimmed reply to equal the answer. Passage scores ignore differences in capitalization and repeated whitespace. Equal scores describe the tested model and prompts.

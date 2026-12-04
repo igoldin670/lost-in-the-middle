@@ -3,9 +3,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import ANY, Mock, call, patch
+from urllib.parse import urlsplit
 
-from pilot import chat_client, mock_client, prompt, trials
+from pilot import (
+    PASSAGE_DATA, chat_client, matched_trials, mock_client, mock_reply,
+    passage_requests, prompt, run, score, trials,
+)
 
 
 class PilotTests(unittest.TestCase):
@@ -34,6 +41,127 @@ class PilotTests(unittest.TestCase):
     def test_endpoint_must_be_local(self):
         with self.assertRaises(ValueError):
             chat_client("https://example.com/v1")
+
+    def test_matched_cases_extend_published_pilot(self):
+        original = list(trials(5, 40, 42))
+        published = Path(__file__).with_name("results") / "laptop.jsonl"
+        rows = [json.loads(line) for line in published.read_text().splitlines()]
+        self.assertEqual(
+            [(case, position, *target) for case, position, target, _ in original],
+            [(row["case"], row["position"], row["target_key"], row["expected_value"]) for row in rows],
+        )
+        original_pairs = {(case, position): pairs for case, position, _, pairs in original}
+        matched = list(matched_trials(5, 42))
+        self.assertEqual(matched, list(matched_trials(5, 42)))
+        self.assertEqual(len({(case, len(pairs), position) for case, position, _, pairs in matched}), 30)
+        for case, position, target, pairs in matched:
+            short = original_pairs[case, position]
+            self.assertIn(target, short)
+            self.assertEqual(pairs.index(target), {"start": 0, "middle": len(pairs) // 2, "end": len(pairs) - 1}[position])
+            self.assertEqual(len({value for pair in pairs for value in pair}), 2 * len(pairs))
+            if len(pairs) == 40:
+                self.assertEqual(pairs, short)
+            else:
+                self.assertEqual(len(pairs), 60)
+                short_distractors = [pair for pair in short if pair != target]
+                long_distractors = [pair for pair in pairs if pair != target]
+                self.assertEqual(long_distractors[:39], short_distractors)
+
+    def test_only_answer_passage_moves(self):
+        data = json.loads(PASSAGE_DATA.read_text())
+        requests = list(passage_requests(5, 42))
+        self.assertEqual(len({(row["case"], row["position"]) for row, _, _ in requests}), 15)
+        for row, answer, content in requests:
+            passages = content.split("\n\n")[:-1]
+            target = data["passages"][row["target_passage"]]
+            relevant = [i for i, passage in enumerate(passages) if answer.casefold() in passage.casefold()]
+            self.assertEqual(len(passages), 11)
+            self.assertEqual(relevant, [{"start": 0, "middle": 5, "end": 10}[row["position"]]])
+            self.assertEqual(passages[relevant[0]], f"Passage:\n{target}")
+            self.assertEqual(
+                [passage for i, passage in enumerate(passages) if i != relevant[0]],
+                [f"Passage:\n{text}" for identifier, text in data["passages"].items() if identifier != row["target_passage"]],
+            )
+        self.assertEqual(score("  cedar   ROOM ", "Cedar Room", True), (True, True))
+        self.assertEqual(score("Go to Cedar Room.", "Cedar Room", True), (True, False))
+        self.assertEqual(score("Alder Room", "Cedar Room", True), (False, False))
+
+    def test_preflight_blocks_an_over_budget_prompt_before_generation(self):
+        replies = [
+            {"default_generation_settings": {"n_ctx": 256}},
+            {"prompt": "rendered prompt"},
+            {"tokens": list(range(81))},
+        ]
+        client = Mock(side_effect=replies)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "result.jsonl"
+            args = SimpleNamespace(
+                mock=False, base_url="http://127.0.0.1:9931/v1", model="test",
+                quantization="test", cases=1, pairs=40, seed=42, compare_lengths=True,
+                passages=False, output=path,
+            )
+            with patch("pilot.chat_client", return_value=client):
+                with self.assertRaisesRegex(ValueError, "81 prompt tokens plus 176 reserved tokens"):
+                    run(args)
+            self.assertFalse(path.exists())
+        client.assert_has_calls([
+            call(native_route="/props"),
+            call({"messages": ANY, "chat_template_kwargs": {"enable_thinking": False}},
+                 native_route="/apply-template"),
+            call({"content": "rendered prompt", "add_special": True}, native_route="/tokenize"),
+        ])
+        self.assertEqual(client.call_count, 3)
+
+    def test_passage_run_checks_llama_routes_before_generation(self):
+        routes = []
+
+        def respond(request, timeout):
+            route = urlsplit(request.full_url).path
+            routes.append(route)
+            if route == "/props":
+                self.assertEqual(request.get_method(), "GET")
+                response = {"default_generation_settings": {"n_ctx": 5120}}
+            else:
+                payload = json.loads(request.data)
+                if route == "/apply-template":
+                    self.assertEqual(payload["chat_template_kwargs"], {"enable_thinking": False})
+                    response = {"prompt": payload["messages"][0]["content"]}
+                elif route == "/tokenize":
+                    self.assertTrue(payload["add_special"])
+                    response = {"tokens": [1] * 600}
+                else:
+                    self.assertEqual(route, "/v1/chat/completions")
+                    self.assertEqual(payload["max_tokens"], 48)
+                    response = {**mock_reply("Cedar Room"), "usage": {"prompt_tokens": 600}}
+            return BytesIO(json.dumps(response).encode())
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "result.jsonl"
+            args = SimpleNamespace(
+                mock=False, base_url="http://127.0.0.1:9931/v1", model="test",
+                quantization="test", cases=1, pairs=40, seed=42, compare_lengths=False,
+                passages=True, output=path,
+            )
+            opener = Mock()
+            opener.open.side_effect = respond
+            with patch("pilot.build_opener", return_value=opener), patch("builtins.print"):
+                run(args)
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual(routes, ["/props"] + ["/apply-template", "/tokenize"] * 3 + ["/v1/chat/completions"] * 3)
+        self.assertTrue(all(row["mode"] == "local" and row["prompt_tokens"] == 600 and row["exact_match"]
+                            for row in rows))
+
+    def test_follow_up_mock_commands(self):
+        script = Path(__file__).with_name("pilot.py")
+        with tempfile.TemporaryDirectory() as folder:
+            for flag, label, count in (("--compare-lengths", "matched_lengths", 30), ("--passages", "passages", 15)):
+                path = Path(folder) / f"{label}.jsonl"
+                subprocess.run([sys.executable, str(script), flag, "--mock", "--output", str(path)],
+                               check=True, capture_output=True)
+                rows = [json.loads(line) for line in path.read_text().splitlines()]
+                self.assertEqual(len(rows), count)
+                self.assertTrue(all(row["study"] == label and row["mode"] == "mock" and row["exact_match"]
+                                    for row in rows))
 
     def test_mock_cli_keeps_existing_results(self):
         with tempfile.TemporaryDirectory() as folder:

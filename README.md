@@ -4,7 +4,7 @@
 
 A small recreation of the synthetic key-value retrieval experiment in [Lost in the Middle](https://arxiv.org/html/2307.03172#S3). This is the second project in my paper recreation series, following [PrefDisco on a Laptop](https://github.com/igoldin670/PrefDisco).
 
-[Laptop results](#laptop-results) · [Follow-up experiments](#follow-up-experiments) · [Run it locally](#run-it-locally)
+[Laptop results](#laptop-results) · [Follow-up experiments](#follow-up-experiments) · [Runtime benchmark](#runtime-benchmark) · [Run it locally](#run-it-locally)
 
 ## Laptop results
 
@@ -42,13 +42,23 @@ This isolates one part of a retrieval-augmented generation (RAG) pipeline. A ret
 
 Run the same five cases at **40 and 60 pairs**. The shorter lists reproduce the original pilot prompts. Each longer list keeps the same target and the same 39 distractors in order, plus 20 new distractors. Each case covers start, middle, and end at both lengths, with six conditions shuffled in a reproducible order. Compare **30 fresh responses** to see which cases changed with length or position.
 
-**Live results are pending.** The original 40-pair results are above.
+**Status:** The mock run produced all 30 cases and conditions. Live results are pending until the Qwen model drive is available. The original 40-pair results are above.
 
 ### Passage-based question answering
 
 Ask five questions about a fictional community center. Each question sees the same 11 preselected notices in three orders. Exactly one notice contains the answer. The model gets the question after the passages and returns a short answer. These **15 requests** test the part of a RAG pipeline where the model reads material supplied by retrieval. [Passage fixture](data/passages.json) · [Paper's multi-document experiment](https://arxiv.org/html/2307.03172#S2)
 
-**Live results are pending.**
+**Status:** The mock run produced all 15 cases and conditions. Live results are pending until the Qwen model drive is available.
+
+## Runtime benchmark
+
+| Runtime | Laptop check | Output tokens/s |
+| --- | --- | --- |
+| llama.cpp | CUDA backend detects the RTX 3060. The Qwen3.8-27B model file is on the external drive. | Pending |
+| Basalt | The v0.6.2 build check rejected the RTX 3060's CUDA capability 8.6. Basalt requires Blackwell capability 12.0 or 12.1. | Unavailable on this GPU |
+| Strata | The SQ-10 setup plan reported about 20 GB needed on disk and 9 GB free. The Qwen3.8-Flash-Next plan reported about 74 GB needed. | Pending a larger model drive |
+
+The original pilot took about 32 seconds per retrieval request, including prompt processing. The speed benchmark times output generation separately and reports tokens per second. [Benchmark commands, compatibility evidence, and a protocol for testing both engines on Blackwell](docs/runtime-benchmark.md)
 
 ## Run it locally
 

@@ -86,6 +86,26 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(score("Go to Cedar Room.", "Cedar Room", True), (True, False))
         self.assertEqual(score("Alder Room", "Cedar Room", True), (False, False))
 
+    def test_long_passages_preserve_baseline(self):
+        short = list(passage_requests(5, 42))
+        long = list(passage_requests(5, 42, long=True))
+        self.assertEqual(len(short), len(long))
+        distractors = {}
+        for (before, old_answer, earlier), (after, answer, expanded) in zip(short, long):
+            for field in ("case", "position", "target_passage", "question"):
+                self.assertEqual(before[field], after[field])
+            self.assertEqual(old_answer, answer)
+            *old_notices, old_question = earlier.split("\n\n")
+            *notices, question = expanded.split("\n\n")
+            self.assertEqual(question, old_question)
+            self.assertEqual(len(notices), 65)
+            self.assertEqual(len(set(notices)), 65)
+            self.assertEqual([notice for notice in notices if notice in old_notices], old_notices)
+            relevant = [i for i, notice in enumerate(notices) if answer.casefold() in notice.casefold()]
+            self.assertEqual(relevant, [{"start": 0, "middle": 32, "end": 64}[after["position"]]])
+            rest = [notice for i, notice in enumerate(notices) if i != relevant[0]]
+            self.assertEqual(rest, distractors.setdefault(after["case"], rest))
+
     def test_preflight_blocks_an_over_budget_prompt_before_generation(self):
         replies = [
             {"default_generation_settings": {"n_ctx": 256}},
@@ -154,9 +174,13 @@ class PilotTests(unittest.TestCase):
     def test_follow_up_mock_commands(self):
         script = Path(__file__).with_name("pilot.py")
         with tempfile.TemporaryDirectory() as folder:
-            for flag, label, count in (("--compare-lengths", "matched_lengths", 30), ("--passages", "passages", 15)):
+            for flags, label, count in (
+                (["--compare-lengths"], "matched_lengths", 30),
+                (["--passages"], "passages", 15),
+                (["--passages", "long"], "long_passages", 15),
+            ):
                 path = Path(folder) / f"{label}.jsonl"
-                subprocess.run([sys.executable, str(script), flag, "--mock", "--output", str(path)],
+                subprocess.run([sys.executable, str(script), *flags, "--mock", "--output", str(path)],
                                check=True, capture_output=True)
                 rows = [json.loads(line) for line in path.read_text().splitlines()]
                 self.assertEqual(len(rows), count)

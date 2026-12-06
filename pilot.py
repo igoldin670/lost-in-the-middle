@@ -13,6 +13,7 @@ INSTRUCTION = "Return only the value for key "
 LENGTHS = (40, 60)
 CONTEXT_MARGIN = 128
 PASSAGE_DATA = Path(__file__).with_name("data") / "passages.json"
+PASSAGE_DISTRACTORS = PASSAGE_DATA.with_name("passage-distractors.json")
 SETTINGS = {
     "temperature": 0,
     "max_tokens": 48,
@@ -65,22 +66,25 @@ def matched_trials(cases, seed):
             yield case, position, target, place_target(target, by_length[length], position)
 
 
-def passage_requests(cases, seed):
+def passage_requests(cases, seed, *, long=False):
     data = json.loads(PASSAGE_DATA.read_text(encoding="utf-8"))
     if cases > len(data["questions"]):
         raise ValueError(f"The passage fixture supports at most {len(data['questions'])} cases.")
-    passages = list(data["passages"].items())
+    extra = json.loads(PASSAGE_DISTRACTORS.read_text(encoding="utf-8")) if long else []
     for case, question in enumerate(data["questions"][:cases], start=1):
-        target = (question["target"], data["passages"][question["target"]])
-        distractors = [passage for passage in passages if passage != target]
+        target = data["passages"][question["target"]]
+        distractors = [text for name, text in data["passages"].items() if name != question["target"]]
+        # Insert new notices in the middle, preserving the original notices and their order.
+        midpoint = len(distractors) // 2
+        distractors[midpoint:midpoint] = extra
         order = list(POSITIONS)
         random.Random(f"passage-order:{seed}:{case}").shuffle(order)
         for position in order:
             arranged = place_target(target, distractors, position)
-            context = "\n\n".join(f"Passage:\n{text}" for _, text in arranged)
+            context = "\n\n".join(f"Passage:\n{text}" for text in arranged)
             content = f"{context}\n\n{question['question']}\nAnswer using only the passages. Return the short answer only."
             fields = {
-                "study": "passages",
+                "study": "long_passages" if long else "passages",
                 "case": case,
                 "position": position,
                 "passage_count": len(arranged),
@@ -131,7 +135,7 @@ def mock_reply(answer):
 
 def requests_for(args):
     if args.passages:
-        yield from passage_requests(args.cases, args.seed)
+        yield from passage_requests(args.cases, args.seed, long=args.passages == "long")
         return
     samples = (
         matched_trials(args.cases, args.seed)
@@ -236,7 +240,8 @@ def main():
     study = parser.add_mutually_exclusive_group()
     study.add_argument("--pairs", type=int, default=40, help="number of pairs in the single-length pilot")
     study.add_argument("--compare-lengths", action="store_true", help="compare matched cases at 40 and 60 pairs")
-    study.add_argument("--passages", action="store_true", help="move an answer-bearing passage through the prompt")
+    study.add_argument("--passages", nargs="?", const="short", choices=("short", "long"),
+                       help="move an answer-bearing passage through the prompt (default: short)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--mock", action="store_true", help="check the runner without a model")
     parser.add_argument("--output", type=Path, required=True)

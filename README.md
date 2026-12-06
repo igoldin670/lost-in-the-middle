@@ -65,7 +65,16 @@ The model included the expected answer in all **15 live requests**. Exact match 
 
 [Download the passage results](results/passages.jsonl)
 
-Both follow-ups used five questions each and found no drop when the evidence moved to the middle. The longest key-value prompts were about 4,150 tokens, and the passage prompts were about 670. Longer contexts and larger test sets would be needed to assess how far this pattern holds.
+#### Longer passage prompts
+
+Repeat the same five questions and three answer positions with **65 notices** per prompt. The long fixture inserts 54 new notices among the original distractors and keeps the original notices in order. The extra notices name locations for other activities, including related ones such as bicycle workshops and photography classes. This tests longer prompts with more competing information. The short comparison uses the published 11-notice run. Both runs use the same model, decoding settings, and 5,120-token server context. [Added notices](data/passage-distractors.json)
+
+| Notices | Prompt tokens | Start answer present | Middle answer present | End answer present | Exact match | Median request time |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 11 | 670–671 | 5/5 | 5/5 | 5/5 | 12/15 | 9.1 s |
+| 65 | 3,784–3,785 | 5/5 | 5/5 | 5/5 | 12/15 | 29.3 s |
+
+All 15 paired responses had identical text across the two lengths, including “East Gate of Norwick Park” in all three positions. The longer prompts took about three times as long. Across these five questions, moving the evidence to the middle had no observed effect on accuracy at either length. [Download the longer passage results](results/long-passages.jsonl)
 
 ## Runtime benchmark
 
@@ -86,6 +95,7 @@ python3 -m unittest -v
 python3 pilot.py --mock --output runs/mock.jsonl
 python3 pilot.py --compare-lengths --mock --output runs/matched-lengths-mock.jsonl
 python3 pilot.py --passages --mock --output runs/passages-mock.jsonl
+python3 pilot.py --passages long --mock --output runs/long-passages-mock.jsonl
 ```
 
 Start your CUDA-enabled `llama-server` with the model you already used for PrefDisco. The runner defaults to Qwen3.8-27B in UD-IQ2_XS on a loopback OpenAI-compatible API. The [PrefDisco Linux instructions](https://github.com/igoldin670/PrefDisco#run-on-linux) cover the model and hardware.
@@ -109,6 +119,7 @@ For the follow-up, run these commands in sequence. Each checks all formatted pro
 ```bash
 python3 pilot.py --compare-lengths --output runs/matched-lengths.jsonl
 python3 pilot.py --passages --output runs/passages.jsonl
+python3 pilot.py --passages long --output runs/long-passages.jsonl
 ```
 
 Use a new output filename for each run. The runner keeps completed rows if a request fails. Mock output checks the runner and is generated without a model.

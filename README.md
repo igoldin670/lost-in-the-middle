@@ -42,23 +42,40 @@ This isolates one part of a retrieval-augmented generation (RAG) pipeline. A ret
 
 Run the same five cases at **40 and 60 pairs**. The shorter lists reproduce the original pilot prompts. Each longer list keeps the same target and the same 39 distractors in order, plus 20 new distractors. Each case covers start, middle, and end at both lengths, with six conditions shuffled in a reproducible order. Compare **30 fresh responses** to see which cases changed with length or position.
 
-**Status:** The mock run produced all 30 cases and conditions. Live results are pending until the Qwen model drive is available. The original 40-pair results are above.
+The model returned the exact UUID in all **30 live requests**. Increasing the length from 40 to 60 pairs raised median request time from **29.9 s** to **40.3 s**. Every case stayed correct when the target moved or the list grew.
+
+| Pairs | Prompt tokens | Start exact | Middle exact | End exact | Median request time |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 40 | 2,739–2,784 | 5/5 | 5/5 | 5/5 | 29.9 s |
+| 60 | 4,079–4,152 | 5/5 | 5/5 | 5/5 | 40.3 s |
+
+[Download the matched-length results](results/matched-lengths.jsonl)
 
 ### Passage-based question answering
 
 Ask five questions about a fictional community center. Each question sees the same 11 preselected notices in three orders. Exactly one notice contains the answer. The model gets the question after the passages and returns a short answer. These **15 requests** test the part of a RAG pipeline where the model reads material supplied by retrieval. [Passage fixture](data/passages.json) · [Paper's multi-document experiment](https://arxiv.org/html/2307.03172#S2)
 
-**Status:** The mock run produced all 15 cases and conditions. Live results are pending until the Qwen model drive is available.
+The model included the expected answer in all **15 live requests**. Exact match was **12/15**. The same question accounts for all three differences. The model answered “East Gate of Norwick Park” at every position, while the reference says “East Gate.”
+
+| Answer position | Expected answer present | Exact match | Median request time |
+| --- | ---: | ---: | ---: |
+| Start | 5/5 | 4/5 | 9.1 s |
+| Middle | 5/5 | 4/5 | 9.1 s |
+| End | 5/5 | 4/5 | 9.2 s |
+
+[Download the passage results](results/passages.jsonl)
+
+Both follow-ups used five questions each and found no drop when the evidence moved to the middle. The longest key-value prompts were about 4,150 tokens, and the passage prompts were about 670. Longer contexts and larger test sets would be needed to assess how far this pattern holds.
 
 ## Runtime benchmark
 
 | Runtime | Laptop check | Output tokens/s |
 | --- | --- | --- |
-| llama.cpp | CUDA backend detects the RTX 3060. The Qwen3.8-27B model file is on the external drive. | Pending |
+| llama.cpp | Qwen3.8-27B `UD-IQ2_XS`, with 30 layers on the RTX 3060. | **3.52 ± 0.10** |
 | Basalt | The v0.6.2 build check rejected the RTX 3060's CUDA capability 8.6. Basalt requires Blackwell capability 12.0 or 12.1. | Unavailable on this GPU |
-| Strata | The SQ-10 setup plan reported about 20 GB needed on disk and 9 GB free. The Qwen3.8-Flash-Next plan reported about 74 GB needed. | Pending a larger model drive |
+| Strata | Both model plans found enough space on the external drive. The Flash-Next plan flagged possible slowdown, and both models still need a live fit check. | Unmeasured |
 
-The original pilot took about 32 seconds per retrieval request, including prompt processing. The speed benchmark times output generation separately and reports tokens per second. [Benchmark commands, compatibility evidence, and a protocol for testing both engines on Blackwell](docs/runtime-benchmark.md)
+The llama.cpp benchmark averaged **146.38 ± 0.95 prompt tokens/s** on its separate 512-token prompt test. Both rates report the mean and standard deviation across three runs. Retrieval request times combine prompt processing and answer generation. [Raw speed measurements](results/llama-bench-30gpu.json) · [Benchmark commands and Blackwell comparison protocol](docs/runtime-benchmark.md)
 
 ## Run it locally
 

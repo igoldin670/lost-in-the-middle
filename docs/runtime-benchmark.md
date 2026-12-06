@@ -1,8 +1,15 @@
 # Runtime benchmark
 
-The laptop check used an RTX 3060 Laptop GPU with 6 GiB VRAM, CUDA compute capability 8.6, roughly 14 GiB of usable system RAM, and 9.2 GiB free on the Linux drive. On December 4, 2026, the Qwen GGUF's external drive was absent and the local model endpoint was offline. Both retrieval mock runs completed with all expected conditions (30 and 15 rows), and all eight unit tests passed.
+The December 6, 2026 laptop run used a Core i7-12700H, an RTX 3060 Laptop GPU with 6 GiB VRAM and CUDA compute capability 8.6, and roughly 14 GiB of usable system RAM. The model loaded from a USB hard drive. The server reported 30 of 65 layers offloaded, and `nvidia-smi` showed 4,256 MiB allocated to it at readiness. All eight unit tests passed, and the two follow-ups produced 30 and 15 live responses. [Retrieval results](../README.md#follow-up-experiments)
 
 ## Laptop output speed
+
+| llama-bench test | Mean tokens/s | Standard deviation | Measured trials |
+| --- | ---: | ---: | ---: |
+| Generate 128 tokens | 3.52 | 0.10 | 3 |
+| Process a 512-token prompt | 146.38 | 0.95 | 3 |
+
+The two measurements use llama.cpp `b12756`, 30 GPU layers, six CPU threads, and batch and microbatch sizes of 128. The published JSON preserves the benchmark fields and measurements and uses the model filename without the local drive path. [Raw benchmark JSON](../results/llama-bench-30gpu.json)
 
 Use the same 7.63 GB Qwen3.8-27B `UD-IQ2_XS` GGUF and CUDA-enabled llama.cpp build `b12756` as the retrieval pilot. Verify the model against the pinned checksum and confirm CUDA detects the GPU. Budget at least 6 GiB available system RAM and 5 GiB free VRAM to start with 30 layers offloaded. Model storage can stay on the external drive. [Model and CUDA setup](https://github.com/igoldin670/PrefDisco#run-on-linux)
 
@@ -48,7 +55,7 @@ CMAKE_CUDA_ARCHITECTURES is '86': basalt builds for one compute capability,
 
 ## Strata compatibility check
 
-Ran both plans with the terminal package from [Strata v0.2.25](https://github.com/Niko1221/Strata/releases/tag/v0.2.25), control version 0.1.73. Set `MODEL_DIR` to the directory where the files would go so the plan checks that drive.
+Ran both plans with the terminal package from Strata v0.2.25, control version 0.1.73. Set `MODEL_DIR` to the directory where the files would go so the plan checks that drive. [Strata release](https://github.com/Niko1221/Strata/releases/tag/v0.2.25)
 
 ```bash
 MODEL_DIR='/path/to/model-drive/strata-models'
@@ -56,12 +63,16 @@ strata launch --plan --family inkling-2-mini --model SQ-10 --context 4096 --data
 strata launch --plan --family qwen --model q2_0 --context 4096 --data-dir "$MODEL_DIR"
 ```
 
+The first check on December 4 targeted the internal Linux drive.
+
 | 4K plan | Estimated model and companion downloads | Estimated free space needed | Space reported free |
 | --- | ---: | ---: | ---: |
 | Inkling-2-Mini SQ-10 | 11.1 GB | About 20 GB | 9 GB |
 | Qwen3.8-Flash-Next Q2_0 | 68.5 GB | About 74 GB | 9 GB |
 
-The model and companion download estimates exclude the separately downloaded GPU engine. SQ-10's model file is 10.5 GB and the guide lists it for 4–8 GB hybrid GPU placements. With a larger drive, repeat the plan and confirm a short completion before measuring. The Qwen3.8-Flash-Next Q2_0 guide lists 37.6 GB of resident model weights, so this laptop would also need to stream a substantial part from SSD. [Strata model guide](https://github.com/Niko1221/Strata/blob/v0.2.25/docs/MODELS.md)
+On December 6, both plans reported 1,098 GB free on the connected USB hard drive. The SQ-10 plan cleared the storage check. The Flash-Next plan still warned that it may run slowly. The planner checked space without loading either model.
+
+The model and companion download estimates exclude the separately downloaded GPU engine. SQ-10's model file is 10.5 GB and the guide lists it for 4–8 GB hybrid GPU placements. The Qwen3.8-Flash-Next Q2_0 guide lists 37.6 GB of resident model weights, so this laptop would need to stream a substantial part from disk. Because the connected drive is a spinning hard drive, storage speed would matter for that mode. [Strata model guide](https://github.com/Niko1221/Strata/blob/v0.2.25/docs/MODELS.md)
 
 ## Basalt versus Strata on Blackwell
 

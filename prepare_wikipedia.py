@@ -68,7 +68,7 @@ def phrases(text):
     return set(zip(*(words[offset:] for offset in range(8))))
 
 
-def expand(short, answer, article):
+def expand(short, answer, article, *, word_limit=480):
     seen = phrases(short)
     extra = []
     for paragraph in article:
@@ -79,8 +79,8 @@ def expand(short, answer, article):
         if seen & overlap:
             continue
         seen.update(overlap)
-        extra.extend(words[:480 - len(extra)])
-        if len(extra) == 480:
+        extra.extend(words[:word_limit - len(extra)])
+        if len(extra) == word_limit:
             break
     return " ".join(extra)
 

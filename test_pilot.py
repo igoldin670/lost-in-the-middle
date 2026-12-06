@@ -15,6 +15,7 @@ from pilot import (
     passage_requests, prompt, run, score, trials, wikipedia_requests,
 )
 from prepare_wikipedia import Paragraphs, expand
+from wikipedia_context import build_request, calibrate
 
 
 class PilotTests(unittest.TestCase):
@@ -218,6 +219,29 @@ class PilotTests(unittest.TestCase):
         parser = Paragraphs()
         parser.feed(f"<p>{original}</p><p>{extra}<sup>[7]</sup></p><p>{extra} Gold base</p>")
         self.assertEqual(expand(original, "Gold base", parser.paragraphs), extra)
+        self.assertEqual(expand(original, "Gold base", parser.paragraphs, word_limit=5), "a paragraph with twenty more")
+
+    def test_context_calibration_keeps_nested_source_prefixes(self):
+        row = {"documents": [{"title": "Target", "short": "The answer is room 5."},
+                              {"title": "Other", "short": "Another notice."}], "question": "Which room?"}
+        additions = [[f"background{index}" for index in range(2000)] for _ in row["documents"]]
+
+        def client(payload, *, native_route):
+            if native_route == "/apply-template":
+                return {"prompt": payload["messages"][0]["content"]}
+            self.assertEqual(native_route, "/tokenize")
+            return {"tokens": payload["content"].split()}
+
+        short_words = calibrate(client, row, additions, 1500)
+        long_words = calibrate(client, row, additions, 2500)
+        self.assertLess(short_words, long_words)
+        short_request, short_docs = build_request(row, additions, short_words, "start")
+        long_request, long_docs = build_request(row, additions, long_words, "end")
+        self.assertLessEqual(len(short_request["messages"][0]["content"].split()), 1500)
+        self.assertLessEqual(len(long_request["messages"][0]["content"].split()), 2500)
+        for short, long in zip(short_docs, long_docs):
+            self.assertTrue(long["long"].startswith(short["long"] + " "))
+        self.assertTrue(long_request["messages"][0]["content"].startswith("Passage: Other"))
 
     def test_mock_cli_keeps_existing_results(self):
         with tempfile.TemporaryDirectory() as folder:

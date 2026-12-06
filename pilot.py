@@ -95,6 +95,11 @@ def passage_requests(cases, seed, *, long=False):
             yield fields, question["answer"], content
 
 
+def wikipedia_prompt(documents, question, length):
+    context = "\n\n".join(f"Passage: {doc['title']}\n{doc[length]}" for doc in documents)
+    return f"{context}\n\n{question}\nAnswer using only the passages. Return the short answer only."
+
+
 def wikipedia_requests(fixture, cases, seed):
     rows = json.loads(fixture.read_text(encoding="utf-8"))
     if cases > len(rows):
@@ -105,13 +110,12 @@ def wikipedia_requests(fixture, cases, seed):
         random.Random(f"wikipedia-order:{seed}:{case}").shuffle(order)
         for length, position in order:
             arranged = place_target(target, distractors, position)
-            context = "\n\n".join(f"Passage: {doc['title']}\n{doc[length]}" for doc in arranged)
             fields = {
                 "study": "wikipedia", "case": case, "position": position, "length": length,
                 "passage_count": len(arranged), "target_passage": target["title"],
                 "source_row": row["source_row"], "question": row["question"],
             }
-            content = f"{context}\n\n{row['question']}\nAnswer using only the passages. Return the short answer only."
+            content = wikipedia_prompt(arranged, row["question"], length)
             yield fields, row["answer"], content
 
 
@@ -121,7 +125,7 @@ def prompt(key, pairs):
     return f"{data}\n\n{INSTRUCTION}{key}."
 
 
-def chat_client(base_url):
+def chat_client(base_url, *, timeout=180):
     url = urlsplit(base_url)
     if (
         url.scheme not in ("http", "https") or url.hostname not in ("127.0.0.1", "::1", "localhost")
@@ -138,7 +142,7 @@ def chat_client(base_url):
             endpoint = base.removesuffix("/v1") + native_route
         data = None if payload is None else json.dumps(payload).encode()
         request = Request(endpoint, data, {"Content-Type": "application/json"})
-        with opener.open(request, timeout=180) as response:
+        with opener.open(request, timeout=timeout) as response:
             return json.load(response)
 
     return post
@@ -177,15 +181,21 @@ def payload_for(model, content):
     return {"model": model, "messages": [{"role": "user", "content": content}], **SETTINGS}
 
 
+def render_prompt(client, payload):
+    template_input = {name: payload[name] for name in ("messages", "chat_template_kwargs")}
+    return client(template_input, native_route="/apply-template")["prompt"]
+
+
+def count_tokens(client, text):
+    return len(client({"content": text, "add_special": True}, native_route="/tokenize")["tokens"])
+
+
 def preflight(client, requests):
     context = client(native_route="/props")["default_generation_settings"]["n_ctx"]
     largest = 0
     budget = SETTINGS["max_tokens"] + CONTEXT_MARGIN
     for fields, _, payload in requests:
-        template_input = {name: payload[name] for name in ("messages", "chat_template_kwargs")}
-        rendered = client(template_input, native_route="/apply-template")["prompt"]
-        token_input = {"content": rendered, "add_special": True}
-        count = len(client(token_input, native_route="/tokenize")["tokens"])
+        count = count_tokens(client, render_prompt(client, payload))
         if count + budget > context:
             size = fields.get("pair_count", fields.get("passage_count"))
             raise ValueError(

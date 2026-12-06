@@ -87,6 +87,8 @@ Five questions from the paper's released data use the same ten Wikipedia sources
 
 For one question, expanding the passages made the model pick a different person at both the start and middle. The two misses came from the same question. The five-question run showed no consistent middle-position drop. With no passages, the model supplied the expected answer for two of the five questions. [Passage outputs](results/wikipedia.jsonl) · [No-passage outputs](results/wikipedia-closed-book.jsonl)
 
+We reran that question at about **12,000 and 24,000 tokens**. Both lengths identified Hugh Johnson in all three positions. The middle and end answers omitted his middle initial, so each length scored 1/3 against the full reference string. Median request time rose from **92.7 s to 200.2 s**. [Context sweep method and outputs](docs/wikipedia-pilot.md#12k-and-24k-context-sweep)
+
 ## Runtime benchmark
 
 | Runtime | Laptop check | Output tokens/s |

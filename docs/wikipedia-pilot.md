@@ -40,3 +40,24 @@ Start [the same local llama.cpp server](../README.md#run-it-locally) with `--ctx
 ```bash
 python3 pilot.py --wikipedia runs/wikipedia-fixture.json --output runs/wikipedia.jsonl
 ```
+
+## 12K and 24K context sweep
+
+The sweep uses the National Recovery Administration question, selected because it changed answers in the 8K run. It preserves the ten source articles, their original excerpts, and the added-text prefixes from the 8K prompts. The same pinned articles supply the extra text at 12K and 24K. The tokenizer calibrates the whole prompt by increasing the word limit per passage. Short articles can contribute fewer words. At each length the answer-bearing document is first, sixth, or last, and the other documents keep their order. The recorded token offset indicates where the reference answer appears inside the entire prompt.
+
+Use the same llama.cpp settings with `--ctx-size 25600` and run this command after preparing the Wikipedia fixture and page cache. The server and model settings are held fixed across the six new trials. Both lengths use the same reference and grading rules as the earlier run.
+
+```bash
+python3 wikipedia_context.py runs/wikipedia-fixture.json --cache runs/wikipedia-pages \
+  --output runs/wiki-context.jsonl
+```
+
+| Prompt tokens | Start | Middle | End | Full name matched | Median request time |
+| ---: | --- | --- | --- | ---: | ---: |
+| 7,818 | Donald Richberg | Donald Richberg | Hugh S. Johnson | 1/3 | From the earlier run |
+| 11,999 | Hugh S. Johnson | Hugh Johnson | Hugh Johnson | 1/3 | 92.7 s |
+| 23,991 | Hugh S. Johnson | Hugh Johnson | Hugh Johnson | 1/3 | 200.2 s |
+
+Both new lengths identified Hugh Johnson in all three positions. The two missing middle initials at each length count as misses under the full-reference scoring rule. The new answers were identical at 12K and 24K. In the middle trials, the reference occurred about 48% of the way through each prompt. At readiness, the server used 4,980 MiB of GPU memory with 30 of 65 layers offloaded. [Raw sweep outputs](../results/wiki-context.jsonl)
+
+This question's two wrong-person answers at 7,818 tokens disappeared in the expanded prompts even though the strict score stayed at 1/3. The earlier run used a 9,216-token server context. The six new requests share a 25,600-token context. The sweep adds facts as it adds tokens and covers one question, so it describes how that case behaved under these particular expansions.

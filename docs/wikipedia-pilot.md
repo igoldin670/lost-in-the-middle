@@ -1,0 +1,42 @@
+# Wikipedia passage-length pilot
+
+This pilot varies the amount of text inside each passage while keeping the questions, source articles, and number of passages fixed. It uses five questions from the released Lost in the Middle QA data. Each question has one answer-bearing passage and nine distractor passages taken from the paper's retrieved candidates. [Paper's QA experiment](https://arxiv.org/html/2307.03172#S2) · [Released QA data](https://github.com/nelson-liu/lost-in-the-middle/tree/29b8a6d042ce29abccee3db1a73171a107d7e6af/qa_data)
+
+The short prompts use the released excerpts. The long prompts preserve those excerpts and append up to 480 words of other prose from the same Wikipedia articles. The original excerpts and appended text can come from different revisions or sections. The source titles and revision IDs for the added prose are recorded in the [Wikipedia revision map](../data/wikipedia-revisions.json). Use `https://en.wikipedia.org/w/index.php?oldid=REVISION_ID` to view the source and its history.
+
+We chose the five cases before inference based on article availability and the ability to expand ten distinct documents per case. Added paragraphs containing the reference answer or overlapping the original excerpt by an eight-word phrase were skipped. Among each prompt's ten documents, only the target contains the normalized reference string. Other passages can still contain related evidence or alternate names.
+
+Each question appears at two lengths and three answer positions, for 30 requests in a seeded order. The target moves to the first, sixth, or tenth document while distractors keep their order. The question goes after the documents. Both lengths use Qwen3.8-27B `UD-IQ2_XS`, llama.cpp `b12756`, 30 GPU layers, a 9,216-token context limit, greedy decoding, and a 48-token answer cap. The tokenizer measured 59–256 tokens per short passage and 650–1,006 per expanded passage, excluding the title and prompt formatting. Each expanded passage reached at least twice the length of its matching short passage.
+
+The primary score checks whether the reference answer appears in the reply, ignoring capitalization and whitespace differences. The exact-match score requires the entire normalized reply to equal the reference. A separate closed-book check sends each question followed by `Return the short answer only.` with the same model and generation settings. This helps check whether the model can supply an answer from memory, even when its passage-based answers are correct.
+
+## What changed
+
+The short version scored 14/15 and the long version scored 13/15 under both scoring rules. The short miss was “B. Cummings” versus “Bart Cummings,” a name abbreviation. The two long misses came from the question about who was appointed to manage the National Recovery Administration. All three short prompts and the long prompt with the answer-bearing passage last returned “Hugh S. Johnson.” With the long answer-bearing passage first or in the middle, the model returned “Donald Richberg,” whose name appeared in related passages. The National Archives identifies Johnson as Roosevelt's appointee. [National Archives](https://www.archives.gov/milestone-documents/national-industrial-recovery-act)
+
+In the closed-book check, 2/5 responses contained the reference answer and 1/5 matched it exactly. The model missed the Johnson question without passages, too. The results show a case where the expanded articles changed which name the model selected. Because the expansion adds facts and tokens together, the result measures their combined effect. With five cases and two long misses on one question, the pilot cannot establish a general position effect.
+
+Median request times were 22.9 seconds for the short prompts and 110.1 seconds for the long prompts. Another local inference process overlapped part of the run, so treat these as observed request times. The published rows use `source_row`, a zero-based row number in the compressed source, to identify questions. [Passage outputs](../results/wikipedia.jsonl) · [No-passage outputs](../results/wikipedia-closed-book.jsonl)
+
+## Reproduce locally
+
+Download the paper's compressed QA file (15.2 MB). The preparation script checks its checksum and retrieves the pinned Wikipedia pages when they are absent from the local cache. Keep the extracted text and generated fixture under `runs/`.
+
+```bash
+mkdir -p runs
+SOURCE_REV=29b8a6d042ce29abccee3db1a73171a107d7e6af
+SOURCE_PATH=qa_data/20_total_documents/nq-open-20_total_documents_gold_at_0.jsonl.gz
+curl -fL "https://raw.githubusercontent.com/nelson-liu/lost-in-the-middle/$SOURCE_REV/$SOURCE_PATH" \
+  -o runs/wikipedia-source.jsonl.gz
+python3 prepare_wikipedia.py runs/wikipedia-source.jsonl.gz data/wikipedia-revisions.json \
+  runs/wikipedia-fixture.json --cache runs/wikipedia-pages
+printf '%s  %s\n' '009859b31e7f742e76df7ed6abdb9ee86103537883db9d4c1af3eb96fbc94793' \
+  runs/wikipedia-fixture.json | sha256sum --check
+python3 pilot.py --wikipedia runs/wikipedia-fixture.json --mock --output runs/wikipedia-mock.jsonl
+```
+
+Start [the same local llama.cpp server](../README.md#run-it-locally) with `--ctx-size 9216`. The runner checks every rendered prompt before sending the first generation request.
+
+```bash
+python3 pilot.py --wikipedia runs/wikipedia-fixture.json --output runs/wikipedia.jsonl
+```

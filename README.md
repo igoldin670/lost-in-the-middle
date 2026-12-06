@@ -76,6 +76,17 @@ Repeat the same five questions and three answer positions with **65 notices** pe
 
 All 15 paired responses had identical text across the two lengths, including “East Gate of Norwick Park” in all three positions. The longer prompts took about three times as long. Across these five questions, moving the evidence to the middle had no observed effect on accuracy at either length. [Download the longer passage results](results/long-passages.jsonl)
 
+#### Wikipedia passage length
+
+Five questions from the paper's released data use the same ten Wikipedia sources at two lengths. The long version expands each passage with additional prose from its original article. [Method and local commands](docs/wikipedia-pilot.md)
+
+| Prompt | Total tokens | Start | Middle | End | Expected answer present |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Released excerpts | 1,348–1,610 | 5/5 | 5/5 | 4/5 | 14/15 |
+| Expanded passages | 7,818–8,856 | 4/5 | 4/5 | 5/5 | 13/15 |
+
+For one question, expanding the passages made the model pick a different person at both the start and middle. The two misses came from the same question. The five-question run showed no consistent middle-position drop. With no passages, the model supplied the expected answer for two of the five questions. [Passage outputs](results/wikipedia.jsonl) · [No-passage outputs](results/wikipedia-closed-book.jsonl)
+
 ## Runtime benchmark
 
 | Runtime | Laptop check | Output tokens/s |

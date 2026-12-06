@@ -14,6 +14,7 @@ LENGTHS = (40, 60)
 CONTEXT_MARGIN = 128
 PASSAGE_DATA = Path(__file__).with_name("data") / "passages.json"
 PASSAGE_DISTRACTORS = PASSAGE_DATA.with_name("passage-distractors.json")
+WIKIPEDIA_LENGTHS = ("short", "long")
 SETTINGS = {
     "temperature": 0,
     "max_tokens": 48,
@@ -94,6 +95,26 @@ def passage_requests(cases, seed, *, long=False):
             yield fields, question["answer"], content
 
 
+def wikipedia_requests(fixture, cases, seed):
+    rows = json.loads(fixture.read_text(encoding="utf-8"))
+    if cases > len(rows):
+        raise ValueError(f"The Wikipedia fixture supports at most {len(rows)} cases.")
+    for case, row in enumerate(rows[:cases], start=1):
+        target, *distractors = row["documents"]
+        order = [(length, position) for length in WIKIPEDIA_LENGTHS for position in POSITIONS]
+        random.Random(f"wikipedia-order:{seed}:{case}").shuffle(order)
+        for length, position in order:
+            arranged = place_target(target, distractors, position)
+            context = "\n\n".join(f"Passage: {doc['title']}\n{doc[length]}" for doc in arranged)
+            fields = {
+                "study": "wikipedia", "case": case, "position": position, "length": length,
+                "passage_count": len(arranged), "target_passage": target["title"],
+                "source_row": row["source_row"], "question": row["question"],
+            }
+            content = f"{context}\n\n{row['question']}\nAnswer using only the passages. Return the short answer only."
+            yield fields, row["answer"], content
+
+
 def prompt(key, pairs):
     # Python preserves insertion order when serializing the JSON object.
     data = json.dumps(dict(pairs))
@@ -136,6 +157,9 @@ def mock_reply(answer):
 def requests_for(args):
     if args.passages:
         yield from passage_requests(args.cases, args.seed, long=args.passages == "long")
+        return
+    if args.wikipedia:
+        yield from wikipedia_requests(args.wikipedia, args.cases, args.seed)
         return
     samples = (
         matched_trials(args.cases, args.seed)
@@ -181,25 +205,31 @@ def score(answer, expected, passages):
 def run(args):
     client = mock_client if args.mock else chat_client(args.base_url)
     model = "mock" if args.mock else args.model
+    passage_study = bool(args.passages or args.wikipedia)
     requests = ((fields, expected, payload_for(model, content)) for fields, expected, content in requests_for(args))
-    if args.compare_lengths or args.passages:
+    if args.compare_lengths or passage_study:
         requests = list(requests)
         if not args.mock:
             preflight(client, requests)
-    sizes = LENGTHS if args.compare_lengths else (None,)
+    if args.compare_lengths:
+        sizes, group_field, unit = LENGTHS, "pair_count", " pairs"
+    elif args.wikipedia:
+        sizes, group_field, unit = WIKIPEDIA_LENGTHS, "length", ""
+    else:
+        sizes, group_field, unit = (None,), None, ""
     total = {(size, position): [0, 0, 0] for size in sizes for position in POSITIONS}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     # Exclusive creation protects previous runs. Flush each line so a timeout keeps completed trials.
     with args.output.open("x", encoding="utf-8") as output:
         for fields, expected, payload in requests:
             started = perf_counter()
-            response = mock_reply(expected) if args.mock and args.passages else client(payload)
+            response = mock_reply(expected) if args.mock and passage_study else client(payload)
             seconds = round(perf_counter() - started, 3)
             choice = response["choices"][0]
             answer = choice["message"]["content"]
             if not isinstance(answer, str):
                 raise ValueError("The endpoint returned no text answer.")
-            contains, exact = score(answer, expected, args.passages)
+            contains, exact = score(answer, expected, passage_study)
             row = {
                 "mode": "mock" if args.mock else "local",
                 **fields,
@@ -216,18 +246,18 @@ def run(args):
                 "settings": SETTINGS,
             }
             print(json.dumps(row), file=output, flush=True)
-            size = fields["pair_count"] if args.compare_lengths else None
+            size = fields.get(group_field)
             position = fields["position"]
             counters = total[size, position]
             counters[0] += contains
             counters[1] += exact
             counters[2] += 1
             result = "correct" if contains else "miss"
-            length = f" {size} pairs" if size is not None else ""
+            length = f" {size}{unit}" if size is not None else ""
             print(f"Case {fields['case']}{length} {position}: {result} ({seconds:.2f}s)", flush=True)
     print(f"\n{model} results ({args.output})")
     for (size, position), (correct, exact, count) in total.items():
-        label = f"{size} pairs {position}" if size is not None else position
+        label = f"{size}{unit} {position}" if size is not None else position
         print(f"{label:6} value present {correct}/{count}, exact match {exact}/{count}")
 
 
@@ -242,6 +272,7 @@ def main():
     study.add_argument("--compare-lengths", action="store_true", help="compare matched cases at 40 and 60 pairs")
     study.add_argument("--passages", nargs="?", const="short", choices=("short", "long"),
                        help="move an answer-bearing passage through the prompt (default: short)")
+    study.add_argument("--wikipedia", type=Path, metavar="FIXTURE", help="compare matched short and long Wikipedia passages")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--mock", action="store_true", help="check the runner without a model")
     parser.add_argument("--output", type=Path, required=True)

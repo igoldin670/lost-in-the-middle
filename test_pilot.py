@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -11,8 +12,9 @@ from urllib.parse import urlsplit
 
 from pilot import (
     PASSAGE_DATA, chat_client, matched_trials, mock_client, mock_reply,
-    passage_requests, prompt, run, score, trials,
+    passage_requests, prompt, run, score, trials, wikipedia_requests,
 )
+from prepare_wikipedia import Paragraphs, expand
 
 
 class PilotTests(unittest.TestCase):
@@ -118,7 +120,7 @@ class PilotTests(unittest.TestCase):
             args = SimpleNamespace(
                 mock=False, base_url="http://127.0.0.1:9931/v1", model="test",
                 quantization="test", cases=1, pairs=40, seed=42, compare_lengths=True,
-                passages=False, output=path,
+                passages=False, wikipedia=None, output=path,
             )
             with patch("pilot.chat_client", return_value=client):
                 with self.assertRaisesRegex(ValueError, "81 prompt tokens plus 176 reserved tokens"):
@@ -160,7 +162,7 @@ class PilotTests(unittest.TestCase):
             args = SimpleNamespace(
                 mock=False, base_url="http://127.0.0.1:9931/v1", model="test",
                 quantization="test", cases=1, pairs=40, seed=42, compare_lengths=False,
-                passages=True, output=path,
+                passages=True, wikipedia=None, output=path,
             )
             opener = Mock()
             opener.open.side_effect = respond
@@ -186,6 +188,36 @@ class PilotTests(unittest.TestCase):
                 self.assertEqual(len(rows), count)
                 self.assertTrue(all(row["study"] == label and row["mode"] == "mock" and row["exact_match"]
                                     for row in rows))
+
+    def test_wikipedia_lengths_preserve_documents(self):
+        titles = ["Gold", "First distractor", "Second distractor"]
+        documents = [{"title": title, "short": f"{title} base", "long": f"{title} base\n\nExtra text"}
+                     for title in titles]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "wiki.json"
+            path.write_text(json.dumps([{"source_row": 42, "question": "Question?", "answer": "Gold base",
+                                         "documents": documents}]))
+            rows = list(wikipedia_requests(path, 1, 42))
+            output = path.with_name("mock.jsonl")
+            subprocess.run([sys.executable, str(Path(__file__).with_name("pilot.py")), "--cases", "1",
+                            "--wikipedia", str(path), "--mock", "--output", str(output)],
+                           check=True, capture_output=True)
+            self.assertEqual(sum(json.loads(line)["exact_match"] for line in output.read_text().splitlines()), 6)
+        self.assertEqual({(row["length"], row["position"]) for row, _, _ in rows},
+                         {(length, position) for length in ("short", "long") for position in ("start", "middle", "end")})
+        for row, answer, content in rows:
+            order = re.findall(r"^Passage: (.+)$", content, re.M)
+            self.assertEqual(answer, "Gold base")
+            self.assertEqual(order.index("Gold"), {"start": 0, "middle": 1, "end": 2}[row["position"]])
+            self.assertEqual([title for title in order if title != "Gold"], titles[1:])
+            self.assertEqual(content.count("Extra text"), 3 if row["length"] == "long" else 0)
+
+    def test_wikipedia_expansion_skips_overlap_and_answer(self):
+        original = "a b c d e f g h i j k l m n o p q r s t u"
+        extra = "a paragraph with twenty more words about an unrelated event at the community center last summer when the roof was painted"
+        parser = Paragraphs()
+        parser.feed(f"<p>{original}</p><p>{extra}<sup>[7]</sup></p><p>{extra} Gold base</p>")
+        self.assertEqual(expand(original, "Gold base", parser.paragraphs), extra)
 
     def test_mock_cli_keeps_existing_results(self):
         with tempfile.TemporaryDirectory() as folder:

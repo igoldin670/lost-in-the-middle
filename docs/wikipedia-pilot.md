@@ -61,3 +61,39 @@ python3 wikipedia_context.py runs/wikipedia-fixture.json --cache runs/wikipedia-
 Both new lengths identified Hugh Johnson in all three positions. The two missing middle initials at each length count as misses under the full-reference scoring rule. The new answers were identical at 12K and 24K. In the middle trials, the reference occurred about 48% of the way through each prompt. At readiness, the server used 4,980 MiB of GPU memory with 30 of 65 layers offloaded. [Raw sweep outputs](../results/wiki-context.jsonl)
 
 This question's two wrong-person answers at 7,818 tokens disappeared in the expanded prompts even though the strict score stayed at 1/3. The earlier run used a 9,216-token server context. The six new requests share a 25,600-token context. The sweep adds facts as it adds tokens and covers one question, so it describes how that case behaved under these particular expansions.
+
+## Fixed-length distractor test
+
+The first six requests repeat the National Recovery Administration question at 7,818 tokens. In the masked version, only the name mentions in the added Richberg biography are replaced by generic descriptions. The distractor title, original excerpt, all other passages, question, and answer-bearing text stay identical. This measures the effect of repeated naming while preserving the biographical facts and the remaining cues about the competing person.
+
+The follow-up uses ten new questions, eight passages per prompt, and one related competing name per question. The foil articles and accepted answer aliases were selected before running those cases. Each foil gets up to 180 words of extra Wikipedia text from a pinned revision. Both variants retain the same facts and change only name mentions in the added text. Keeping the follow-up prompts shorter made it practical to repeat all six conditions on the laptop. [Case selection and revision IDs](../data/wikipedia-foil-cases.json)
+
+Each of the three positions has a named and a masked version. All six prompts within a question use the same number of tokens and a seeded order. The same model, temperature, and answer cap are used. Score the reference and registered aliases as the correct person or entity, and report full-reference exact match separately.
+
+| Answer passage position | Repeated Richberg name | Masked name mentions |
+| --- | --- | --- |
+| Start | Donald Richberg | Donald Richberg |
+| Middle | Donald Richberg | Hugh S. Johnson |
+| End | Hugh S. Johnson | Hugh S. Johnson |
+
+Masking the repeated name improved this question from 1/3 to 2/3. The name change restored the reference in the middle while preserving the 7,818-token prompt length. Richberg still appeared in the distractor title and other material. This tests repeated name mentions in one added biography, with the rest of the cues intact. [Six Richberg trials](../results/wikipedia-richberg-mask.jsonl)
+
+The ten new questions produced 60 responses. Prompt lengths ranged from 1,356 to 1,567 tokens, with exact length matches within each question. The only paired answer-text change was a typo, “Wilhem Conrad Röntgen” versus “Wilhelm Conrad Röntgen.” Both spellings refer to the same person, while the registered scoring rules count the typo as a miss. The three other strict misses in each version used the registered alias “Jimmy Flynn.” [Sixty follow-up trials](../results/wikipedia-foil-mask.jsonl)
+
+| Follow-up condition | Reference or registered alias | Exact reference | Chose the competing name |
+| --- | ---: | ---: | ---: |
+| Named | 29/30 | 26/30 | 0/30 |
+| Masked | 30/30 | 27/30 | 0/30 |
+
+The ten shorter cases did not repeat the wrong-person switch. They test the same masking intervention on a new set of questions at shorter prompt lengths. The single 7,818-token result shows that a competing name can matter in that setup. Testing several cases at that same longer length would be needed to see how often it happens there.
+
+Start the server with `--ctx-size 9216`. After preparing `runs/wikipedia-fixture.json` as above, run both comparisons with these commands.
+
+```bash
+python3 wikipedia_distractor.py runs/wikipedia-fixture.json --richberg --output runs/richberg.jsonl
+python3 prepare_wikipedia.py runs/wikipedia-source.jsonl.gz data/wikipedia-foil-cases.json \
+  runs/foil-fixture.json --cache runs/wikipedia-pages --foil-cases
+printf '%s  %s\n' '8140d7e555805e5f17a65095c1cc75866e4cdb4764b8f24871d4df2500c6c20f' \
+  runs/foil-fixture.json | sha256sum --check
+python3 wikipedia_distractor.py runs/foil-fixture.json --output runs/foils.jsonl
+```

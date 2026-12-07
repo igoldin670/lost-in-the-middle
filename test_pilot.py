@@ -16,6 +16,7 @@ from pilot import (
 )
 from prepare_wikipedia import Paragraphs, expand
 from wikipedia_context import build_request, calibrate
+from wikipedia_distractor import match_distractor, prompt_for, token_count
 
 
 class PilotTests(unittest.TestCase):
@@ -242,6 +243,30 @@ class PilotTests(unittest.TestCase):
         for short, long in zip(short_docs, long_docs):
             self.assertTrue(long["long"].startswith(short["long"] + " "))
         self.assertTrue(long_request["messages"][0]["content"].startswith("Passage: Other"))
+
+    def test_distractor_mask_preserves_token_count_and_other_text(self):
+        row = {
+            "source_row": 1, "question": "Who led the team?", "foil_index": 1,
+            "foil_names": ["Alex Morgan", "Morgan"],
+            "documents": [{"title": "Target", "long": "Lee Park led the team."},
+                          {"title": "Alex Morgan", "long": "Alex Morgan kept the minutes.\n\nAlex Morgan recorded the vote."},
+                          {"title": "Other", "long": "The vote was on Tuesday."}],
+        }
+
+        def client(payload, *, native_route):
+            if native_route == "/apply-template":
+                return {"prompt": payload["messages"][0]["content"]}
+            self.assertEqual(native_route, "/tokenize")
+            return {"tokens": payload["content"].split()}
+
+        target = token_count(client, row, "start")
+        changed, _, _ = match_distractor(client, row, target)
+        self.assertEqual(changed, "Alex Morgan kept the minutes.\n\nthe contributor recorded the vote.")
+        for position in ("start", "middle", "end"):
+            original = prompt_for(row, position)["messages"][0]["content"]
+            masked = prompt_for(row, position, changed)["messages"][0]["content"]
+            self.assertEqual(original.replace("\n\nAlex Morgan recorded", "\n\nthe contributor recorded"), masked)
+            self.assertEqual(token_count(client, row, position, changed), target)
 
     def test_mock_cli_keeps_existing_results(self):
         with tempfile.TemporaryDirectory() as folder:

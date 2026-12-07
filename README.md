@@ -89,6 +89,8 @@ For one question, expanding the passages made the model pick a different person 
 
 We reran that question at about **12,000 and 24,000 tokens**. Both lengths identified Hugh Johnson in all three positions. The middle and end answers omitted his middle initial, so each length scored 1/3 against the full reference string. Median request time rose from **92.7 s to 200.2 s**. [Context sweep method and outputs](docs/wikipedia-pilot.md#12k-and-24k-context-sweep)
 
+At exactly **7,818 tokens**, masking repeated mentions of Donald Richberg restored Hugh S. Johnson as the middle-position answer. Ten new questions at 1,356–1,567 tokens produced no switches to the competing person in either condition. [Fixed-length test and raw outputs](docs/wikipedia-pilot.md#fixed-length-distractor-test)
+
 ## Runtime benchmark
 
 | Runtime | Laptop check | Output tokens/s |

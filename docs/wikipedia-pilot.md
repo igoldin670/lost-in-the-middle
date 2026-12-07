@@ -117,3 +117,22 @@ The added geology text was enough to produce an answer-finding failure on one qu
 python3 wikipedia_distractor.py runs/foil-fixture.json --long-middle-cache runs/wikipedia-pages \
   --output runs/foil-8k-middle.jsonl
 ```
+
+### Final halftime question position test
+
+The ten-question run found one question that failed after adding unrelated background. To see whether position mattered in that case, I repeated the named version of the Super Bowl 51 halftime question. The middle prompt matches the earlier request exactly. The start and end versions move only the answer-bearing passage across the full ten-passage prompt. The question stays last. All three use the same 7,818 tokens and the same model and generation settings.
+
+| Answer passage position | Passage start token | Qwen response |
+| --- | ---: | --- |
+| Start | 3 | Lady Gaga |
+| Middle | 4,150 | Said the passages did not contain information about the halftime show |
+| End | 7,710 | Lady Gaga |
+
+The middle request reproduced the exact earlier response. Moving the same passage to either end recovered the correct answer. This one question shows the position pattern reported in the paper under a fixed token count and fixed passage set. I selected it after it failed in the earlier run, so these three requests show how position affected this case. [Raw three-position results](../results/wikipedia-halftime-positions.jsonl) · [Paper's position results](https://arxiv.org/html/2307.03172#S2.SS3)
+
+With the same 9,216-token server and prepared foil fixture, run the three positions with this command.
+
+```bash
+python3 wikipedia_distractor.py runs/foil-fixture.json --halftime-positions-cache runs/wikipedia-pages \
+  --output runs/wikipedia-halftime-positions.jsonl
+```

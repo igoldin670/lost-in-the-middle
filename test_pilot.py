@@ -16,7 +16,7 @@ from pilot import (
 )
 from prepare_wikipedia import Paragraphs, expand
 from wikipedia_context import build_request, calibrate
-from wikipedia_distractor import long_middle_rows, match_distractor, prepare_pairs, prompt_for, token_count
+from wikipedia_distractor import halftime_prompt, long_middle_rows, match_distractor, prepare_pairs, prompt_for, token_count
 
 
 class PilotTests(unittest.TestCase):
@@ -295,6 +295,21 @@ class PilotTests(unittest.TestCase):
         self.assertTrue(0.35 <= offset / tokens <= 0.65)
         self.assertNotIn("Alex Morgan", longer[0]["background"][0]["long"])
         self.assertEqual(longer[0]["documents"], row["documents"])
+
+    def test_halftime_positions_keep_middle_prompt_and_distractor_order(self):
+        distractors = ["Basalt", *[f"Distractor {i}" for i in range(1, 8)], "Granite"]
+        row = {
+            "question": "Who performed?",
+            "documents": [{"title": title, "long": f"Text for {title}."}
+                          for title in ["Target", *distractors[1:-1]]],
+            "background": [{"title": title, "long": f"Text for {title}."} for title in ("Basalt", "Granite")],
+        }
+        self.assertEqual(halftime_prompt(row, "middle"), prompt_for(row, "middle"))
+        for position, index in (("start", 0), ("middle", 5), ("end", 9)):
+            text = halftime_prompt(row, position)["messages"][0]["content"]
+            titles = re.findall(r"^Passage: (.+)$", text, re.M)
+            self.assertEqual(titles.pop(index), "Target")
+            self.assertEqual(titles, distractors)
 
     def test_mock_cli_keeps_existing_results(self):
         with tempfile.TemporaryDirectory() as folder:

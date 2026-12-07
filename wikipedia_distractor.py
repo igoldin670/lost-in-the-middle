@@ -21,6 +21,7 @@ LABELS = ("the contributor", "the attorney", "the individual", "this individual"
 SHORT_LABELS = ("someone", "somebody", "they", "the actor", "the singer", "the other person")
 BACKGROUND_ARTICLES = (("Basalt", 1383015054), ("Granite", 1385690911))
 LONG_PROMPT_TOKENS = 7818
+HALFTIME_ROW = 146
 
 
 def prompt_for(row, position, changed=None):
@@ -156,18 +157,64 @@ def richberg_case(fixture):
                 answer_aliases=["Hugh Johnson", "Hugh Samuel Johnson"], expected_prompt_tokens=7818)
 
 
+def halftime_prompt(row, position):
+    target, *original_distractors = row["documents"]
+    before, after = row["background"]
+    order = place_target(target, [before, *original_distractors, after], position)
+    return payload_for(MODEL, wikipedia_prompt(order, row["question"], "long"))
+
+
+def halftime_positions(client, rows, cache, output):
+    row = next(row for row in long_middle_rows(client, rows, cache) if row["source_row"] == HALFTIME_ROW)
+    if halftime_prompt(row, "middle") != prompt_for(row, "middle"):
+        raise ValueError("The middle request changed from the previous 8K experiment.")
+    context = client(native_route="/props")["default_generation_settings"]["n_ctx"]
+    header = f"Passage: {row['documents'][0]['title']}\n"
+    requests = []
+    for position in POSITIONS:
+        payload = halftime_prompt(row, position)
+        rendered = render_prompt(client, payload)
+        tokens = count_tokens(client, rendered)
+        if tokens != LONG_PROMPT_TOKENS or tokens + SETTINGS["max_tokens"] + CONTEXT_MARGIN > context:
+            raise ValueError(f"The {position} prompt measured {tokens:,} tokens with a {context:,}-token context.")
+        offset = count_tokens(client, rendered[:rendered.index(header)])
+        requests.append((position, payload, offset))
+    print(f"All three positions fit at exactly {LONG_PROMPT_TOKENS:,} prompt tokens.", flush=True)
+    with output.open("x", encoding="utf-8") as stream:
+        for position, payload, offset in requests:
+            started = perf_counter()
+            response = client(payload)
+            seconds = round(perf_counter() - started, 3)
+            choice = response["choices"][0]
+            answer = choice["message"]["content"]
+            contains_ref, exact = score(answer, row["answer"], True)
+            result = {
+                "study": "wikipedia_halftime_position", "mode": "local", "source_row": HALFTIME_ROW,
+                "condition": "named", "position": position, "model": MODEL, "quantization": QUANTIZATION,
+                "prompt_tokens": response["usage"]["prompt_tokens"], "preflight_tokens": LONG_PROMPT_TOKENS,
+                "answer_passage_token_offset": offset, "context_tokens": context,
+                "expected_value": row["answer"], "response": answer, "contains_value": contains_ref,
+                "exact_match": exact, "finish_reason": choice.get("finish_reason"),
+                "generation_seconds": seconds, "settings": SETTINGS,
+            }
+            print(json.dumps(result, ensure_ascii=False), file=stream, flush=True)
+            print(f"{position}: {answer!r} ({seconds:.1f}s)", flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fixture", type=Path)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--richberg", action="store_true", help="use the original row 310 Wikipedia fixture")
-    parser.add_argument("--long-middle-cache", type=Path, help="add pinned background and test the middle pair only")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--richberg", action="store_true", help="use the original row 310 Wikipedia fixture")
+    mode.add_argument("--long-middle-cache", type=Path, help="add pinned background and test the middle pair only")
+    mode.add_argument("--halftime-positions-cache", type=Path, help="move the row 146 answer passage across the 8K prompt")
     args = parser.parse_args()
-    if args.richberg and args.long_middle_cache:
-        parser.error("Use the ten-question foil fixture for the long-middle comparison.")
     rows = [richberg_case(args.fixture)] if args.richberg else json.loads(args.fixture.read_text(encoding="utf-8"))
     client = chat_client("http://127.0.0.1:9931/v1", timeout=600)
-    if args.long_middle_cache:
+    if args.halftime_positions_cache:
+        halftime_positions(client, rows, args.halftime_positions_cache, args.output)
+    elif args.long_middle_cache:
         study(client, long_middle_rows(client, rows, args.long_middle_cache), args.output, positions=("middle",))
     else:
         study(client, rows, args.output)

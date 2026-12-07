@@ -2,9 +2,20 @@
 
 > Does a local language model find the same value when its entry moves to the middle of the prompt?
 
-A small recreation of the synthetic key-value retrieval experiment in [Lost in the Middle](https://arxiv.org/html/2307.03172#S3). This is the second project in my paper recreation series, following [PrefDisco on a Laptop](https://github.com/igoldin670/PrefDisco).
+A laptop-scale recreation of the key-value retrieval and passage question-answering tests from [Lost in the Middle](https://arxiv.org/html/2307.03172). This is the second project in my paper recreation series, following [PrefDisco on a Laptop](https://github.com/igoldin670/PrefDisco).
 
-[Laptop results](#laptop-results) · [Follow-up experiments](#follow-up-experiments) · [Runtime benchmark](#runtime-benchmark) · [Run it locally](#run-it-locally)
+[Project findings](#project-findings) · [Follow-up experiments](#follow-up-experiments) · [Runtime benchmark](#runtime-benchmark) · [Run it locally](#run-it-locally)
+
+## Project findings
+
+I wanted to see how far I could test a long-context paper on a laptop. I ran Qwen3.8-27B through llama.cpp with a 6 GiB RTX 3060 and 30 layers offloaded to the GPU. I started with simple lookups, moved to real Wikipedia excerpts, then tested individual failures by changing one part of the prompt at a time.
+
+- **I reproduced the middle-position failure on one question.** At exactly 7,818 tokens, Qwen answered “Lady Gaga” with the answer passage first or last. In the middle it said the information was missing. Only the answer passage moved. [Final three-position test](docs/wikipedia-pilot.md#final-halftime-question-position-test)
+- **Longer prompts consistently took more time.** Moving from 40 to 60 key-value pairs raised the median wait from 29.9 to 40.3 seconds while keeping all answers correct. One Wikipedia question also ran at nearly 24,000 tokens, with a median wait of about 200 seconds.
+- **A longer prompt can change the answer.** The simple lookups and fictional notices held up. In Wikipedia, the model sometimes selected a competing name or said it could not find a fact that was in the prompt.
+- **The grading rule matters.** “Hugh Johnson” and “Hugh S. Johnson” identify the same person. Reporting the exact reference and the accepted answer separately distinguishes formatting differences from wrong-person answers.
+
+These are small comparisons on one quantized model. They document specific failures and their conditions. A broad estimate of the middle-position effect would need more independent questions and models. The repository includes the prompt-building code, pinned Wikipedia revisions, and raw responses. [Wikipedia methods and results](docs/wikipedia-pilot.md)
 
 ## Laptop results
 

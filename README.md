@@ -91,6 +91,8 @@ We reran that question at about **12,000 and 24,000 tokens**. Both lengths ident
 
 At exactly **7,818 tokens**, masking repeated mentions of Donald Richberg restored Hugh S. Johnson as the middle-position answer. Ten new questions at 1,356–1,567 tokens produced no switches to the competing person in either condition. [Fixed-length test and raw outputs](docs/wikipedia-pilot.md#fixed-length-distractor-test)
 
+The same ten questions near **8,000 tokens** also produced no competing-name switches with the answer in the middle. One question lost its correct answer in both variants even though its answer-bearing passage was unchanged. [Matched 8K results](docs/wikipedia-pilot.md#ten-middle-position-pairs-near-8k)
+
 ## Runtime benchmark
 
 | Runtime | Laptop check | Output tokens/s |

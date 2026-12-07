@@ -97,3 +97,23 @@ printf '%s  %s\n' '8140d7e555805e5f17a65095c1cc75866e4cdb4764b8f24871d4df2500c6c
   runs/foil-fixture.json | sha256sum --check
 python3 wikipedia_distractor.py runs/foil-fixture.json --output runs/foils.jsonl
 ```
+
+### Ten middle-position pairs near 8K
+
+Repeat the same ten questions and the same name-masking intervention with the answer in the middle. Keep the original eight passages in order and put one unrelated geology excerpt before them and one after them. The lengths of the two excerpts are set by a shared word cap that the tokenizer adjusts for each case. Paragraphs mentioning a registered answer or competing name are skipped. The original passage text and the two extra excerpts are identical within each pair apart from the same name substitutions used at the shorter length. [Basalt revision](https://en.wikipedia.org/w/index.php?oldid=1383015054) · [Granite revision](https://en.wikipedia.org/w/index.php?oldid=1385690911)
+
+Both prompts in each pair must fit the 9,216-token context, match in total tokens, and place the answer-bearing passage at exactly the same token offset. Across all ten pairs the preflight measured 7,814–7,818 tokens. The model, accepted answer aliases, and scoring rules are the same as in the shorter comparison.
+
+| Middle-position prompts | Named, reference or alias | Masked, reference or alias | Named, exact reference | Masked, exact reference | Chose the competing name |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1,356–1,567 tokens | 9/10 | 10/10 | 8/10 | 9/10 | 0/20 |
+| 7,814–7,818 tokens | 8/10 | 9/10 | 7/10 | 8/10 | 0/20 |
+
+Both versions answered “Lady Gaga” in the short prompts. In the long prompts both claimed the passages lacked information about the Super Bowl 51 halftime show. The original answer-bearing passage still contained Lady Gaga and began between 52% and 53.1% of the way through the prompt, as did the other nine answer passages. Every other response matched its corresponding short response, including the “Wilhem” spelling difference between named and masked prompts. The one-point masking difference at each length is therefore a spelling correction. [Twenty long middle trials](../results/wikipedia-foil-8k-middle.jsonl)
+
+The added geology text was enough to produce an answer-finding failure on one question in both variants. None of these ten questions repeated the wrong-person switch seen in the Richberg case. The ten pairs cover the middle position with unrelated text on both sides of the original passage set, so the result describes that setup. Median request time was 67.8 seconds on the laptop.
+
+```bash
+python3 wikipedia_distractor.py runs/foil-fixture.json --long-middle-cache runs/wikipedia-pages \
+  --output runs/foil-8k-middle.jsonl
+```

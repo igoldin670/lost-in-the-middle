@@ -16,7 +16,7 @@ from pilot import (
 )
 from prepare_wikipedia import Paragraphs, expand
 from wikipedia_context import build_request, calibrate
-from wikipedia_distractor import match_distractor, prompt_for, token_count
+from wikipedia_distractor import long_middle_rows, match_distractor, prepare_pairs, prompt_for, token_count
 
 
 class PilotTests(unittest.TestCase):
@@ -267,6 +267,34 @@ class PilotTests(unittest.TestCase):
             masked = prompt_for(row, position, changed)["messages"][0]["content"]
             self.assertEqual(original.replace("\n\nAlex Morgan recorded", "\n\nthe contributor recorded"), masked)
             self.assertEqual(token_count(client, row, position, changed), target)
+
+    def test_long_distractor_pair_keeps_answer_at_same_middle_offset(self):
+        row = {
+            "source_row": 1, "question": "Who led the team?", "foil_index": 1,
+            "answer": "Lee Park", "answer_aliases": [], "foil_names": ["Alex Morgan"],
+            "documents": [{"title": "Target", "long": "Lee Park led the team."},
+                          {"title": "Alex Morgan", "long": "Alex Morgan took notes.\n\nAlex Morgan recorded the vote."},
+                          {"title": "Other", "long": "The vote was on Tuesday."}],
+        }
+
+        def client(payload=None, *, native_route):
+            if native_route == "/props":
+                return {"default_generation_settings": {"n_ctx": 512}}
+            if native_route == "/apply-template":
+                return {"prompt": payload["messages"][0]["content"]}
+            self.assertEqual(native_route, "/tokenize")
+            return {"tokens": payload["content"].split()}
+
+        article = ["rocks " * 100, "Alex Morgan " * 20]
+        with tempfile.TemporaryDirectory() as folder, patch("wikipedia_distractor.LONG_PROMPT_TOKENS", 160), \
+                patch("wikipedia_distractor.paragraphs", return_value=article):
+            longer = list(long_middle_rows(client, [row], Path(folder)))
+            _, tokens, _, offset, requests = next(prepare_pairs(client, longer, ("middle",)))
+        self.assertEqual({condition for condition, _, _ in requests}, {"named", "masked"})
+        self.assertTrue(159 <= tokens <= 160)
+        self.assertTrue(0.35 <= offset / tokens <= 0.65)
+        self.assertNotIn("Alex Morgan", longer[0]["background"][0]["long"])
+        self.assertEqual(longer[0]["documents"], row["documents"])
 
     def test_mock_cli_keeps_existing_results(self):
         with tempfile.TemporaryDirectory() as folder:

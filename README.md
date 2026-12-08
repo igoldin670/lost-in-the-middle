@@ -1,21 +1,29 @@
+<p align="center">
+  <img src="assets/study-hero.png" alt="Lost in the Middle, a long-context study on a laptop. The diagram places the same answer passage first, in the middle, and last." width="100%">
+</p>
+
 # Lost in the Middle on a Laptop
 
-> Does a local language model find the same value when its entry moves to the middle of the prompt?
+**Can a local model still find the answer when the evidence moves to the middle?** I tested that question on an RTX 3060 laptop using Qwen3.8-27B and llama.cpp. I started with simple lookups, moved to real Wikipedia passages, and changed one part of the prompt at a time to investigate misses. This is the second project in my paper recreation series. [Original paper](https://aclanthology.org/2024.tacl-1.9/) · [PrefDisco on a Laptop](https://github.com/igoldin670/PrefDisco)
 
-A laptop-scale recreation of the key-value retrieval and passage question-answering tests from [Lost in the Middle](https://arxiv.org/html/2307.03172). This is the second project in my paper recreation series, following [PrefDisco on a Laptop](https://github.com/igoldin670/PrefDisco).
+[**Read the research study (PDF)**](docs/Lost_in_the_Middle_Laptop_Study.pdf) · [Editable Word study](docs/Lost_in_the_Middle_Laptop_Study.docx) · [Run the experiments](#run-it-locally)
 
-[Project findings](#project-findings) · [Follow-up experiments](#follow-up-experiments) · [Runtime benchmark](#runtime-benchmark) · [Run it locally](#run-it-locally)
+---
 
 ## Project findings
 
-I wanted to see how far I could test a long-context paper on a laptop. I ran Qwen3.8-27B through llama.cpp with a 6 GiB RTX 3060 and 30 layers offloaded to the GPU. I started with simple lookups, moved to real Wikipedia excerpts, then tested individual failures by changing one part of the prompt at a time.
+**At exactly 7,818 tokens, Qwen found Lady Gaga when the answer passage came first or last. In the middle it said the information was missing.** The question and passages were the same in all three runs. Only the answer passage moved. I selected this question after it failed in an earlier run. [Final test](docs/wikipedia-pilot.md#final-halftime-question-position-test) · [Raw responses](results/wikipedia-halftime-positions.jsonl)
 
-- **I reproduced the middle-position failure on one question.** At exactly 7,818 tokens, Qwen answered “Lady Gaga” with the answer passage first or last. In the middle it said the information was missing. Only the answer passage moved. [Final three-position test](docs/wikipedia-pilot.md#final-halftime-question-position-test)
-- **Longer prompts consistently took more time.** Moving from 40 to 60 key-value pairs raised the median wait from 29.9 to 40.3 seconds while keeping all answers correct. One Wikipedia question also ran at nearly 24,000 tokens, with a median wait of about 200 seconds.
-- **A longer prompt can change the answer.** The simple lookups and fictional notices held up. In Wikipedia, the model sometimes selected a competing name or said it could not find a fact that was in the prompt.
-- **The grading rule matters.** “Hugh Johnson” and “Hugh S. Johnson” identify the same person. Reporting the exact reference and the accepted answer separately distinguishes formatting differences from wrong-person answers.
+![Three matched 7,818-token prompts. Qwen returned Lady Gaga with the evidence at the start and end and said the information was missing with it in the middle.](assets/evidence-position.png)
 
-These are small comparisons on one quantized model. They document specific failures and their conditions. A broad estimate of the middle-position effect would need more independent questions and models. The repository includes the prompt-building code, pinned Wikipedia revisions, and raw responses. [Wikipedia methods and results](docs/wikipedia-pilot.md)
+| What I tested | What happened |
+| --- | --- |
+| 40 versus 60 key-value pairs | **30/30 exact matches** across positions. Median wait rose from 29.9 to 40.3 seconds. |
+| 11 versus 65 fictional notices | **15/15** contained the expected answer at each length. Every paired reply was identical. |
+| Five Wikipedia questions at two lengths | **14/15** contained the reference with short excerpts, and **13/15** with expanded passages. In two long trials on one question, Qwen chose a related person. |
+| One question with repeated names masked | At the same token count, changing mentions of Donald Richberg restored **Hugh S. Johnson** as the middle-position answer. |
+
+The paper found a wider position pattern across models and tasks. This laptop project captures a concrete failure with one quantized model and a small set of questions. The study details how the early lookups, longer Wikipedia prompts, and follow-up tests fit together. [Study (PDF)](docs/Lost_in_the_Middle_Laptop_Study.pdf) · [Wikipedia methods](docs/wikipedia-pilot.md)
 
 ## Laptop results
 
@@ -105,6 +113,8 @@ At exactly **7,818 tokens**, masking repeated mentions of Donald Richberg restor
 The same ten questions near **8,000 tokens** also produced no competing-name switches with the answer in the middle. One question lost its correct answer in both variants even though its answer-bearing passage was unchanged. [Matched 8K results](docs/wikipedia-pilot.md#ten-middle-position-pairs-near-8k)
 
 ## Runtime benchmark
+
+![Median request times increased from 9.1 to 29.3 seconds for 11 versus 65 fictional notices, and from 92.7 to 200.2 seconds for one Wikipedia question at 11,999 versus 23,991 prompt tokens.](assets/context-latency.png)
 
 | Runtime | Laptop check | Output tokens/s |
 | --- | --- | --- |

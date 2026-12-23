@@ -25,7 +25,7 @@
 
 The paper found a wider position pattern across models and tasks. This laptop project captures a concrete failure with one quantized model and a small set of questions. The study details how the early lookups, longer Wikipedia prompts, and follow-up tests fit together. [Study (PDF)](docs/Lost_in_the_Middle_Laptop_Study.pdf) · [Wikipedia methods](docs/wikipedia-pilot.md)
 
-## Laptop results
+## First test with 40 key-value pairs
 
 Qwen3.8-27B returned the exact value in all 15 requests. There was no middle-position drop in this pilot.
 
@@ -59,7 +59,7 @@ This isolates one part of a retrieval-augmented generation (RAG) pipeline. A ret
 
 ### Matched context lengths
 
-Run the same five cases at **40 and 60 pairs**. The shorter lists reproduce the original pilot prompts. Each longer list keeps the same target and the same 39 distractors in order, plus 20 new distractors. Each case covers start, middle, and end at both lengths, with six conditions shuffled in a reproducible order. Compare **30 fresh responses** to see which cases changed with length or position.
+I ran the same five cases at **40 and 60 pairs**. The shorter lists reproduce the original pilot prompts. Each longer list keeps the same target and the same 39 distractors in order, plus 20 new distractors. Each case covers start, middle, and end at both lengths, with six conditions shuffled in a reproducible order, for **30 fresh responses**.
 
 The model returned the exact UUID in all **30 live requests**. Increasing the length from 40 to 60 pairs raised median request time from **29.9 s** to **40.3 s**. Every case stayed correct when the target moved or the list grew.
 
@@ -72,7 +72,7 @@ The model returned the exact UUID in all **30 live requests**. Increasing the le
 
 ### Passage-based question answering
 
-Ask five questions about a fictional community center. Each question sees the same 11 preselected notices in three orders. Exactly one notice contains the answer. The model gets the question after the passages and returns a short answer. These **15 requests** test the part of a RAG pipeline where the model reads material supplied by retrieval. [Passage fixture](data/passages.json) · [Paper's multi-document experiment](https://arxiv.org/html/2307.03172#S2)
+I asked five questions about a fictional community center. Each question sees the same 11 preselected notices in three orders. Exactly one notice contains the answer. The model gets the question after the passages and returns a short answer. These **15 requests** test the part of a RAG pipeline where the model reads material supplied by retrieval. [Passage fixture](data/passages.json) · [Paper's multi-document experiment](https://arxiv.org/html/2307.03172#S2)
 
 The model included the expected answer in all **15 live requests**. Exact match was **12/15**. The same question accounts for all three differences. The model answered “East Gate of Norwick Park” at every position, while the reference says “East Gate.”
 
@@ -86,7 +86,7 @@ The model included the expected answer in all **15 live requests**. Exact match 
 
 #### Longer passage prompts
 
-Repeat the same five questions and three answer positions with **65 notices** per prompt. The long fixture inserts 54 new notices among the original distractors and keeps the original notices in order. The extra notices name locations for other activities, including related ones such as bicycle workshops and photography classes. This tests longer prompts with more competing information. The short comparison uses the published 11-notice run. Both runs use the same model, decoding settings, and 5,120-token server context. [Added notices](data/passage-distractors.json)
+I repeated the same five questions and three answer positions with **65 notices** per prompt. The long fixture inserts 54 new notices among the original distractors and keeps the original notices in order. The extra notices name locations for other activities, including related ones such as bicycle workshops and photography classes. This tests longer prompts with more competing information. The short comparison uses the published 11-notice run. Both runs use the same model, decoding settings, and 5,120-token server context. [Added notices](data/passage-distractors.json)
 
 | Notices | Prompt tokens | Start answer present | Middle answer present | End answer present | Exact match | Median request time |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -106,7 +106,7 @@ Five questions from the paper's released data use the same ten Wikipedia sources
 
 For one question, expanding the passages made the model pick a different person at both the start and middle. The two misses came from the same question. The five-question run showed no consistent middle-position drop. With no passages, the model supplied the expected answer for two of the five questions. [Passage outputs](results/wikipedia.jsonl) · [No-passage outputs](results/wikipedia-closed-book.jsonl)
 
-We reran that question at about **12,000 and 24,000 tokens**. Both lengths identified Hugh Johnson in all three positions. The middle and end answers omitted his middle initial, so each length scored 1/3 against the full reference string. Median request time rose from **92.7 s to 200.2 s**. [Context sweep method and outputs](docs/wikipedia-pilot.md#12k-and-24k-context-sweep)
+I reran that question at about **12,000 and 24,000 tokens**. Both lengths identified Hugh Johnson in all three positions. The middle and end answers omitted his middle initial, so each length scored 1/3 against the full reference string. Median request time rose from **92.7 s to 200.2 s**. [Context sweep method and outputs](docs/wikipedia-pilot.md#12k-and-24k-context-sweep)
 
 At exactly **7,818 tokens**, masking repeated mentions of Donald Richberg restored Hugh S. Johnson as the middle-position answer. Ten new questions at 1,356–1,567 tokens produced no switches to the competing person in either condition. [Fixed-length test and raw outputs](docs/wikipedia-pilot.md#fixed-length-distractor-test)
 

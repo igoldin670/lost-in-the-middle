@@ -1,5 +1,10 @@
 # Runtime benchmark
 
+On this laptop, llama.cpp generated **3.52 tokens per second** with Qwen3.8-27B.
+Basalt can’t run on the RTX 3060, and I checked Strata’s storage plans without
+loading a model. The [Basalt and Strata comparison](#basalt-versus-strata-on-blackwell)
+at the end is a plan for a Blackwell machine that I haven’t run.
+
 The December 6, 2026 laptop run used a Core i7-12700H, an RTX 3060 Laptop GPU with 6 GiB VRAM and CUDA compute capability 8.6, and roughly 14 GiB of usable system RAM. The model loaded from a USB hard drive. The server reported 30 of 65 layers offloaded, and `nvidia-smi` showed 4,256 MiB allocated to it at readiness. All eight unit tests passed, and the two follow-ups produced 30 and 15 live responses. [Retrieval results](../README.md#follow-up-experiments)
 
 ## Laptop output speed

@@ -1,10 +1,23 @@
 # Wikipedia passage-length pilot
 
+With one question, Qwen lost the answer only when its passage sat in the middle.
+Across the other questions I saw no consistent middle-position drop. The table lists
+the tests in the order I ran them.
+
+| Test | Prompts | What happened |
+| --- | --- | --- |
+| [Short and long passages](#what-changed) | 5 questions, 2 lengths, 3 positions | 14/15 correct with short excerpts, 13/15 with expanded passages. Both long misses came from one question, where Qwen named Donald Richberg instead of Hugh S. Johnson. |
+| [Longer context](#12k-and-24k-context-sweep) | That question at 11,999 and 23,991 tokens | Qwen identified Hugh Johnson in all six trials. Four left out his middle initial and count as misses under the strict rule. |
+| [Masked name](#fixed-length-distractor-test) | That question at 7,818 tokens | Hiding repeated mentions of Richberg fixed the middle position. The start position stayed wrong. |
+| [Ten new questions](#fixed-length-distractor-test) | 60 prompts at 1,356–1,567 tokens | Qwen never chose the competing name. |
+| [The same ten near 8K](#ten-middle-position-pairs-near-8k) | 20 prompts, answer in the middle | Again no competing name, but the Super Bowl 51 halftime question lost its answer in both versions. |
+| [Halftime question by position](#final-halftime-question-position-test) | 3 prompts at 7,818 tokens | Correct at the start and end, missed in the middle. I chose this question because it had already failed. |
+
 This pilot varies the amount of text inside each passage while keeping the questions, source articles, and number of passages fixed. It uses five questions from the released Lost in the Middle QA data. Each question has one answer-bearing passage and nine distractor passages taken from the paper's retrieved candidates. [Paper's QA experiment](https://arxiv.org/html/2307.03172#S2) · [Released QA data](https://github.com/nelson-liu/lost-in-the-middle/tree/29b8a6d042ce29abccee3db1a73171a107d7e6af/qa_data)
 
 The short prompts use the released excerpts. The long prompts preserve those excerpts and append up to 480 words of other prose from the same Wikipedia articles. The original excerpts and appended text can come from different revisions or sections. The source titles and revision IDs for the added prose are recorded in the [Wikipedia revision map](../data/wikipedia-revisions.json). Use `https://en.wikipedia.org/w/index.php?oldid=REVISION_ID` to view the source and its history.
 
-We chose the five cases before inference based on article availability and the ability to expand ten distinct documents per case. Added paragraphs containing the reference answer or overlapping the original excerpt by an eight-word phrase were skipped. Among each prompt's ten documents, only the target contains the normalized reference string. Other passages can still contain related evidence or alternate names.
+I chose the five cases before inference based on article availability and the ability to expand ten distinct documents per case. Added paragraphs containing the reference answer or overlapping the original excerpt by an eight-word phrase were skipped. Among each prompt's ten documents, only the target contains the normalized reference string. Other passages can still contain related evidence or alternate names.
 
 Each question appears at two lengths and three answer positions, for 30 requests in a seeded order. The target moves to the first, sixth, or tenth document while distractors keep their order. The question goes after the documents. Both lengths use Qwen3.8-27B `UD-IQ2_XS`, llama.cpp `b12756`, 30 GPU layers, a 9,216-token context limit, greedy decoding, and a 48-token answer cap. The tokenizer measured 59–256 tokens per short passage and 650–1,006 per expanded passage, excluding the title and prompt formatting. Each expanded passage reached at least twice the length of its matching short passage.
 
@@ -100,9 +113,9 @@ python3 wikipedia_distractor.py runs/foil-fixture.json --output runs/foils.jsonl
 
 ### Ten middle-position pairs near 8K
 
-Repeat the same ten questions and the same name-masking intervention with the answer in the middle. Keep the original eight passages in order and put one unrelated geology excerpt before them and one after them. The lengths of the two excerpts are set by a shared word cap that the tokenizer adjusts for each case. Paragraphs mentioning a registered answer or competing name are skipped. The original passage text and the two extra excerpts are identical within each pair apart from the same name substitutions used at the shorter length. [Basalt revision](https://en.wikipedia.org/w/index.php?oldid=1383015054) · [Granite revision](https://en.wikipedia.org/w/index.php?oldid=1385690911)
+I repeated the same ten questions and the same name-masking intervention with the answer in the middle. The original eight passages stayed in order, with one unrelated geology excerpt before them and one after them. The lengths of the two excerpts are set by a shared word cap that the tokenizer adjusts for each case. Paragraphs mentioning a registered answer or competing name are skipped. The original passage text and the two extra excerpts are identical within each pair apart from the same name substitutions used at the shorter length. [Basalt revision](https://en.wikipedia.org/w/index.php?oldid=1383015054) · [Granite revision](https://en.wikipedia.org/w/index.php?oldid=1385690911)
 
-Both prompts in each pair must fit the 9,216-token context, match in total tokens, and place the answer-bearing passage at exactly the same token offset. Across all ten pairs the preflight measured 7,814–7,818 tokens. The model, accepted answer aliases, and scoring rules are the same as in the shorter comparison.
+Both prompts in each pair had to fit the 9,216-token context, match in total tokens, and place the answer-bearing passage at exactly the same token offset. Across all ten pairs the preflight measured 7,814–7,818 tokens. The model, accepted answer aliases, and scoring rules are the same as in the shorter comparison.
 
 | Middle-position prompts | Named, reference or alias | Masked, reference or alias | Named, exact reference | Masked, exact reference | Chose the competing name |
 | --- | ---: | ---: | ---: | ---: | ---: |

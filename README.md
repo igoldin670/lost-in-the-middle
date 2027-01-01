@@ -1,120 +1,65 @@
-<p align="center">
-  <img src="assets/study-hero.png" alt="Lost in the Middle, a long-context study on a laptop. The diagram places the same answer passage first, in the middle, and last." width="100%">
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/cover-dark.svg">
+  <img src="assets/cover-light.svg" alt="Lost in the Middle, spelled out by the words of a 7,818-token prompt. The highlighted answer passage takes up 74 of them." width="100%">
+</picture>
 
 # Lost in the Middle on a Laptop
 
-**Can a local model still find the answer when the evidence moves to the middle?** I tested that question on an RTX 3060 laptop using Qwen3.8-27B and llama.cpp. I started with simple lookups, moved to real Wikipedia passages, and changed one part of the prompt at a time to investigate misses. This is the second project in my paper recreation series. [Original paper](https://aclanthology.org/2024.tacl-1.9/) · [PrefDisco on a Laptop](https://github.com/igoldin670/PrefDisco)
+**Can a local model still find the answer when the evidence moves to the middle?** I tested Qwen3.8-27B on an RTX 3060 laptop by moving the same passage to three positions. On one question, Qwen found Lady Gaga at either end and said the answer was missing in the middle.
 
-[**Read the research study (PDF)**](docs/Lost_in_the_Middle_Laptop_Study.pdf) · [Editable Word study](docs/Lost_in_the_Middle_Laptop_Study.docx) · [Run the experiments](#run-it-locally)
+[Study (PDF)](docs/Lost_in_the_Middle_Laptop_Study.pdf) · [Editable Word study](docs/Lost_in_the_Middle_Laptop_Study.docx) · [Original paper](https://aclanthology.org/2024.tacl-1.9/) · [Run it locally](#run-it-locally)
 
----
+## Who performed at halftime?
 
-## Project findings
+I picked this question because Qwen had already missed it [twice with the evidence in the middle](results/wikipedia-foil-8k-middle.jsonl). I kept the question last and moved just one of ten Wikipedia passages. It named Lady Gaga and occupied 74 of the 7,818 tokens, about 1% of the prompt. Tokens are the pieces of text the model reads.
 
-**At exactly 7,818 tokens, Qwen found Lady Gaga when the answer passage came first or last. In the middle it said the information was missing.** The question and passages were the same in all three runs. Only the answer passage moved. I selected this question after it failed in an earlier run. [Final test](docs/wikipedia-pilot.md#final-halftime-question-position-test) · [Raw responses](results/wikipedia-halftime-positions.jsonl)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/one-page-three-places-dark.svg">
+  <img src="assets/one-page-three-places-light.svg" alt="Who performed the halftime show at Super Bowl 51? In three 7,818-token prompts, Qwen answered Lady Gaga when the passage started at token 3 or token 7,710. When it started at token 4,150, Qwen said the passages lacked the information." width="100%">
+</picture>
 
-![Three matched 7,818-token prompts. Qwen returned Lady Gaga with the evidence at the start and end and said the information was missing with it in the middle.](assets/evidence-position.png)
+With the passage first or last, Qwen answered “Lady Gaga.” With the same passage in the middle, it answered **“The provided passages do not contain information about the Super Bowl 51 halftime show.”**
 
-| What I tested | What happened |
-| --- | --- |
-| 40 versus 60 key-value pairs | **30/30 exact matches** across positions. Median wait rose from 29.9 to 40.3 seconds. |
-| 11 versus 65 fictional notices | **15/15** contained the expected answer at each length. Every paired reply was identical. |
-| Five Wikipedia questions at two lengths | **14/15** contained the reference with short excerpts, and **13/15** with expanded passages. In two long trials on one question, Qwen chose a related person. |
-| One question with repeated names masked | At the same token count, changing mentions of Donald Richberg restored **Hugh S. Johnson** as the middle-position answer. |
+The middle prompt and reply matched the earlier trial exactly. This shows a position effect for one deliberately selected question. The paper found a broader pattern across models and tasks. [Three raw replies](results/wikipedia-halftime-positions.jsonl) · [How I moved the passage](docs/wikipedia-pilot.md#final-halftime-question-position-test)
 
-The paper found a wider position pattern across models and tasks. This laptop project captures a concrete failure with one quantized model and a small set of questions. The study details how the early lookups, longer Wikipedia prompts, and follow-up tests fit together. [Study (PDF)](docs/Lost_in_the_Middle_Laptop_Study.pdf) · [Wikipedia methods](docs/wikipedia-pilot.md)
+<a id="follow-up-experiments"></a>
 
-## First test with 40 key-value pairs
+## What happened across 200 requests?
 
-Qwen3.8-27B returned the exact value in all 15 requests. There was no middle-position drop in this pilot.
+Qwen included the reference answer in 177 replies. Of the other 23, 15 name the right person under another name or spelling. That leaves **five wrong names and three claims that the information was missing**.
 
-| Target position | Correct value present | Exact match | Median request time |
-| --- | ---: | ---: | ---: |
-| Start | 5/5 | 5/5 | 32.5s |
-| Middle | 5/5 | 5/5 | 32.3s |
-| End | 5/5 | 5/5 | 32.4s |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/every-answer-dark.svg">
+  <img src="assets/every-answer-light.svg" alt="Of 200 requests, 177 contained the reference and 15 named the same person differently. Five chose Donald Richberg and three missed the halftime answer. There were 3 misses at the start, 5 in the middle and 0 at the end." width="100%">
+</picture>
 
-The prompts were 2,739 to 2,784 tokens long. The model was quantized to UD-IQ2_XS and ran through CUDA-enabled llama.cpp on an RTX 3060 Laptop GPU with 6 GiB VRAM, using 30 layers on the GPU and the rest on the CPU. Request time includes processing the prompt and generating the answer.
+I deliberately repeated the two questions that failed. I also ran 20 extra middle requests, giving me 60 at the start, 80 in the middle and 60 at the end. **These counts can’t estimate how often a model misses evidence in the middle.** The [five questions without passages](results/wikipedia-closed-book.jsonl) are separate. Two of those replies contained the reference.
 
-This result covers five synthetic objects with 40 pairs each. The original paper started at 75 pairs and used 500 examples per tested length. Some models in the paper also performed nearly perfectly. In a RAG pipeline, this run most closely resembles looking up evidence that the retriever has already supplied.
+## Why did Qwen pick Donald Richberg?
 
-[Download the 15 raw results](results/laptop.jsonl) · [Read the original experiment](https://arxiv.org/html/2307.03172#S3)
+Across five Wikipedia questions, 14 of 15 replies contained the reference with short excerpts and 13 of 15 did with expanded passages. Both long misses came from one question. Who was appointed to manage the National Recovery Administration?
 
-## Experiment
+The answer was Hugh S. Johnson. Qwen got it right in all three short prompts. When I expanded the same articles, it picked Donald Richberg twice. His name appeared 18 times.
 
-Five synthetic JSON objects each contain 40 random UUID key-value pairs. For each object, the model looks up the same key with the matching pair at the **start**, **middle**, and **end**. The distractors stay in the same relative order. The script shuffles request order within each case using a fixed seed.
+I replaced 16 mentions in the added biography with phrases like “the contributor.” I kept the facts, the answer passage and the token count fixed. **The middle answer switched to Johnson.** Qwen still chose Richberg with the evidence first.
 
-```text
-Start    [target]  [A]       [B]       [C]       [D]
-Middle   [A]       [B]       [target]  [C]       [D]
-End      [A]       [B]       [C]       [D]       [target]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/name-masking-dark.svg">
+  <img src="assets/name-masking-light.svg" alt="Six 7,818-token prompts. Reducing Richberg mentions from 18 to 2 changed only the middle reply to Hugh S. Johnson. Both start replies said Donald Richberg and both end replies said Hugh S. Johnson." width="100%">
+</picture>
 
-All 15 requests use the same model, temperature of zero, and a 48-token output cap. It records the paper's scoring rule (whether the response contains the expected value) and a stricter check (whether the trimmed response is exactly that value). The original paper tested more examples and larger JSON objects.
+I tried the same edit on ten new questions. Qwen never chose the competing name in the [short prompts](docs/wikipedia-pilot.md#fixed-length-distractor-test) or the [longer middle pairs](docs/wikipedia-pilot.md#ten-middle-position-pairs-near-8k). When I added unrelated geology passages, Qwen missed the halftime question in both versions.
 
-This isolates one part of a retrieval-augmented generation (RAG) pipeline. A retriever finds relevant material. This pilot starts with the relevant entry already in the context and tests whether the model uses it at different positions.
+## What longer prompts cost
 
-## Follow-up experiments
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/reading-cost-dark.svg">
+  <img src="assets/reading-cost-light.svg" alt="All 200 request times. A line fitted to 170 requests rose by 8.3 seconds per 1,000 prompt tokens. Median time for the Johnson question went from 92.7 seconds at 11,999 tokens to 200.2 at 23,991." width="100%">
+</picture>
 
-### Matched context lengths
+I timed the whole request, including the reply. The fitted line rose by about 8.3 seconds per 1,000 prompt tokens on this laptop. Another local inference process overlapped part of the [30-request Wikipedia run](results/wikipedia.jsonl), so I plotted those times as rings and left them out of the fit. The three halftime retests also ran above the line, at 88.0 to 94.5 seconds. I don’t know why.
 
-I ran the same five cases at **40 and 60 pairs**. The shorter lists reproduce the original pilot prompts. Each longer list keeps the same target and the same 39 distractors in order, plus 20 new distractors. Each case covers start, middle, and end at both lengths, with six conditions shuffled in a reproducible order, for **30 fresh responses**.
-
-The model returned the exact UUID in all **30 live requests**. Increasing the length from 40 to 60 pairs raised median request time from **29.9 s** to **40.3 s**. Every case stayed correct when the target moved or the list grew.
-
-| Pairs | Prompt tokens | Start exact | Middle exact | End exact | Median request time |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 40 | 2,739–2,784 | 5/5 | 5/5 | 5/5 | 29.9 s |
-| 60 | 4,079–4,152 | 5/5 | 5/5 | 5/5 | 40.3 s |
-
-[Download the matched-length results](results/matched-lengths.jsonl)
-
-### Passage-based question answering
-
-I asked five questions about a fictional community center. Each question sees the same 11 preselected notices in three orders. Exactly one notice contains the answer. The model gets the question after the passages and returns a short answer. These **15 requests** test the part of a RAG pipeline where the model reads material supplied by retrieval. [Passage fixture](data/passages.json) · [Paper's multi-document experiment](https://arxiv.org/html/2307.03172#S2)
-
-The model included the expected answer in all **15 live requests**. Exact match was **12/15**. The same question accounts for all three differences. The model answered “East Gate of Norwick Park” at every position, while the reference says “East Gate.”
-
-| Answer position | Expected answer present | Exact match | Median request time |
-| --- | ---: | ---: | ---: |
-| Start | 5/5 | 4/5 | 9.1 s |
-| Middle | 5/5 | 4/5 | 9.1 s |
-| End | 5/5 | 4/5 | 9.2 s |
-
-[Download the passage results](results/passages.jsonl)
-
-#### Longer passage prompts
-
-I repeated the same five questions and three answer positions with **65 notices** per prompt. The long fixture inserts 54 new notices among the original distractors and keeps the original notices in order. The extra notices name locations for other activities, including related ones such as bicycle workshops and photography classes. This tests longer prompts with more competing information. The short comparison uses the published 11-notice run. Both runs use the same model, decoding settings, and 5,120-token server context. [Added notices](data/passage-distractors.json)
-
-| Notices | Prompt tokens | Start answer present | Middle answer present | End answer present | Exact match | Median request time |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 11 | 670–671 | 5/5 | 5/5 | 5/5 | 12/15 | 9.1 s |
-| 65 | 3,784–3,785 | 5/5 | 5/5 | 5/5 | 12/15 | 29.3 s |
-
-All 15 paired responses had identical text across the two lengths, including “East Gate of Norwick Park” in all three positions. The longer prompts took about three times as long. Across these five questions, moving the evidence to the middle had no observed effect on accuracy at either length. [Download the longer passage results](results/long-passages.jsonl)
-
-#### Wikipedia passage length
-
-Five questions from the paper's released data use the same ten Wikipedia sources at two lengths. The long version expands each passage with additional prose from its original article. [Method and local commands](docs/wikipedia-pilot.md)
-
-| Prompt | Total tokens | Start | Middle | End | Expected answer present |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Released excerpts | 1,348–1,610 | 5/5 | 5/5 | 4/5 | 14/15 |
-| Expanded passages | 7,818–8,856 | 4/5 | 4/5 | 5/5 | 13/15 |
-
-For one question, expanding the passages made the model pick a different person at both the start and middle. The two misses came from the same question. The five-question run showed no consistent middle-position drop. With no passages, the model supplied the expected answer for two of the five questions. [Passage outputs](results/wikipedia.jsonl) · [No-passage outputs](results/wikipedia-closed-book.jsonl)
-
-I reran that question at about **12,000 and 24,000 tokens**. Both lengths identified Hugh Johnson in all three positions. The middle and end answers omitted his middle initial, so each length scored 1/3 against the full reference string. Median request time rose from **92.7 s to 200.2 s**. [Context sweep method and outputs](docs/wikipedia-pilot.md#12k-and-24k-context-sweep)
-
-At exactly **7,818 tokens**, masking repeated mentions of Donald Richberg restored Hugh S. Johnson as the middle-position answer. Ten new questions at 1,356–1,567 tokens produced no switches to the competing person in either condition. [Fixed-length test and raw outputs](docs/wikipedia-pilot.md#fixed-length-distractor-test)
-
-The same ten questions near **8,000 tokens** also produced no competing-name switches with the answer in the middle. One question lost its correct answer in both variants even though its answer-bearing passage was unchanged. [Matched 8K results](docs/wikipedia-pilot.md#ten-middle-position-pairs-near-8k)
-
-## Runtime benchmark
-
-![Median request times increased from 9.1 to 29.3 seconds for 11 versus 65 fictional notices, and from 92.7 to 200.2 seconds for one Wikipedia question at 11,999 versus 23,991 prompt tokens.](assets/context-latency.png)
+I used a compressed version of Qwen3.8-27B (`UD-IQ2_XS`) with CUDA-enabled llama.cpp. I put 30 layers on the RTX 3060 Laptop GPU with 6 GiB of video memory and the rest on the CPU.
 
 | Runtime | Laptop check | Output tokens/s |
 | --- | --- | --- |
@@ -122,7 +67,25 @@ The same ten questions near **8,000 tokens** also produced no competing-name swi
 | Basalt | The v0.6.2 build check rejected the RTX 3060's CUDA capability 8.6. Basalt requires Blackwell capability 12.0 or 12.1. | Unavailable on this GPU |
 | Strata | Both model plans found enough space on the external drive. The Flash-Next plan flagged possible slowdown, and both models still need a live fit check. | Unmeasured |
 
-The llama.cpp benchmark averaged **146.38 ± 0.95 prompt tokens/s** on its separate 512-token prompt test. Both rates report the mean and standard deviation across three runs. Retrieval request times combine prompt processing and answer generation. [Raw speed measurements](results/llama-bench-30gpu.json) · [Benchmark commands and Blackwell comparison protocol](docs/runtime-benchmark.md)
+The llama.cpp benchmark averaged **146.38 ± 0.95 prompt tokens/s** on its separate 512-token prompt test. Both rates report the mean and standard deviation across three runs. [Raw speed measurements](results/llama-bench-30gpu.json) · [Benchmark commands and Blackwell comparison protocol](docs/runtime-benchmark.md)
+
+## How each test works
+
+I supplied the evidence directly. These tests measure how Qwen used what I gave it. For the position comparisons I moved the answer and kept the other entries in order. The links open the raw responses, one per line.
+
+| Test | What changed | What stayed fixed | Requests |
+| --- | --- | --- | ---: |
+| Key-value lookup | Position of the requested pair | Five objects with 40 pairs each | [15](results/laptop.jsonl) |
+| Longer lists | Position and 40 vs. 60 pairs | Same keys and original pairs | [30](results/matched-lengths.jsonl) |
+| Fictional notices | Position and [11](results/passages.jsonl) vs. [65](results/long-passages.jsonl) notices | Five questions and the [original notices](data/passages.json) | 30 |
+| Wikipedia | Position and excerpt length | Five questions, ten sources each | [30](results/wikipedia.jsonl) |
+| Longer articles | Position and about 12,000 vs. 24,000 tokens | Johnson question and source articles | [6](results/wiki-context.jsonl) |
+| Richberg | Position and 16 name mentions | Facts and 7,818 tokens | [6](results/wikipedia-richberg-mask.jsonl) |
+| Ten new questions | Position and competing names | Same length within each question | [60](results/wikipedia-foil-mask.jsonl) |
+| Added geology | Competing names | Same ten questions, evidence in the middle | [20](results/wikipedia-foil-8k-middle.jsonl) |
+| Halftime retest | Position only | Question, passages and 7,818 tokens | [3](results/wikipedia-halftime-positions.jsonl) |
+
+[Lookup scores and times by position](docs/lookup-tests.md) · [Added notices](data/passage-distractors.json) · [Wikipedia methods and commands](docs/wikipedia-pilot.md)
 
 ## Run it locally
 
@@ -136,7 +99,7 @@ python3 pilot.py --passages --mock --output runs/passages-mock.jsonl
 python3 pilot.py --passages long --mock --output runs/long-passages-mock.jsonl
 ```
 
-Start your CUDA-enabled `llama-server` with the model you already used for PrefDisco. The runner defaults to Qwen3.8-27B in UD-IQ2_XS on a loopback OpenAI-compatible API. The [PrefDisco Linux instructions](https://github.com/igoldin670/PrefDisco#run-on-linux) cover the model and hardware.
+Start a CUDA-enabled `llama-server` with the same model I used for PrefDisco. The runner defaults to Qwen3.8-27B in UD-IQ2_XS on a loopback OpenAI-compatible API. The [PrefDisco Linux instructions](https://github.com/igoldin670/PrefDisco#run-on-linux) cover the model and hardware.
 
 ```bash
 llama-server --list-devices
@@ -162,6 +125,21 @@ python3 pilot.py --passages long --output runs/long-passages.jsonl
 
 Use a new output filename for each run. The runner keeps completed rows if a request fails. Mock output checks the runner and is generated without a model.
 
-## How to read the results
+Redraw all five figures from the [measured prompts](data/prompt-maps.json) and saved replies with `uv run -q --with fonttools --no-project python tools/render_figures.py` (Python 3.10+).
 
-Compare correct lookups out of five at each position and, for the length comparison, at each length. The primary score checks whether the expected text appears anywhere in the reply. The exact-match score requires the whole trimmed reply to equal the answer. Passage scores ignore differences in capitalization and repeated whitespace. Equal scores describe the tested model and prompts.
+<details>
+<summary>Rebuild the prompt measurements</summary>
+
+After preparing the [Wikipedia](docs/wikipedia-pilot.md#reproduce-locally) and [name-masking](docs/wikipedia-pilot.md#fixed-length-distractor-test) fixtures, run `python3 tools/measure_prompts.py llama-tokenize "$MODEL_FILE"` with the tokenizer on your path. This reads the vocabulary and tokenizes each complete prompt once. Offsets start at zero. A name’s offset points to the token containing its first letter, even if that token includes a leading space.
+
+</details>
+
+## How to read the scores
+
+The paper’s lookup score checks whether the reference appears anywhere in the reply. Exact match requires the entire trimmed reply to equal it. For passages I ignore capitalization and repeated whitespace. For example, “East Gate of Norwick Park” contains “East Gate” and fails exact match.
+
+The chart treats names separately. It counts “Jimmy Flynn” (eight replies), “Hugh Johnson” (four), “Wilhem Conrad Röntgen” (two) and “B. Cummings” (one) as the right person. The ten-question test accepted “Jimmy Flynn” as an alias and marked the “Wilhem” typo wrong. The [original scores](docs/wikipedia-pilot.md#what-changed) remain in the result files.
+
+The distinction matters in the [longer Johnson trials](docs/wikipedia-pilot.md#12k-and-24k-context-sweep). Qwen named Johnson in all six replies, yet only one of three at each length included his middle initial. Expanding the passages added facts along with tokens, so I can’t separate their effects.
+
+This is the second project in my paper recreation series, after [PrefDisco on a Laptop](https://github.com/igoldin670/PrefDisco).

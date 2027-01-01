@@ -25,6 +25,11 @@ The primary score checks whether the reference answer appears in the reply, igno
 
 ## What changed
 
+| Prompt | Total tokens | Start | Middle | End | Expected answer present |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Released excerpts | 1,348–1,610 | 5/5 | 5/5 | 4/5 | 14/15 |
+| Expanded passages | 7,818–8,856 | 4/5 | 4/5 | 5/5 | 13/15 |
+
 The short version scored 14/15 and the long version scored 13/15 under both scoring rules. The short miss was “B. Cummings” versus “Bart Cummings,” a name abbreviation. The two long misses came from the question about who was appointed to manage the National Recovery Administration. All three short prompts and the long prompt with the answer-bearing passage last returned “Hugh S. Johnson.” With the long answer-bearing passage first or in the middle, the model returned “Donald Richberg,” whose name appeared in related passages. The National Archives identifies Johnson as Roosevelt's appointee. [National Archives](https://www.archives.gov/milestone-documents/national-industrial-recovery-act)
 
 In the closed-book check, 2/5 responses contained the reference answer and 1/5 matched it exactly. The model missed the Johnson question without passages, too. The results show a case where the expanded articles changed which name the model selected. Because the expansion adds facts and tokens together, the result measures their combined effect. With five cases and two long misses on one question, the pilot cannot establish a general position effect.
